@@ -109,4 +109,20 @@
         DELETE FROM s_teacher WHERE id = #{id}
     </delete>
 
+    <select id="findHeadClazzIdByTeacherId" resultType="java.lang.Integer">
+        SELECT id FROM s_clazz WHERE head_teacher_id = #{teacherId} LIMIT 1
+    </select>
+
+    <select id="findHeadTeacherIdByClazzId" resultType="java.lang.Integer">
+        SELECT head_teacher_id FROM s_clazz WHERE id = #{clazzId}
+    </select>
+
+    <update id="assignHeadTeacher">
+        UPDATE s_clazz SET head_teacher_id = #{teacherId} WHERE id = #{clazzId}
+    </update>
+
+    <update id="clearHeadTeacherByTeacherId">
+        UPDATE s_clazz SET head_teacher_id = NULL WHERE head_teacher_id = #{teacherId}
+    </update>
+
 </mapper>

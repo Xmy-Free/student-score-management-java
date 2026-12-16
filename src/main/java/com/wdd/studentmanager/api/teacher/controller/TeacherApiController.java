@@ -65,4 +65,17 @@ public class TeacherApiController {
         teacherApiService.delete(id, force);
         return ResponseEntity.noContent().build();
     }
+
+    @PutMapping("/{id}/head-class")
+    @RequireRole({"1"})
+    public ApiResponse<TeacherVO> assignHeadClazz(@PathVariable int id,
+                                                  @RequestParam int clazzId) {
+        return ApiResponse.success(teacherApiService.assignHeadClazz(id, clazzId));
+    }
+
+    @DeleteMapping("/{id}/head-class")
+    @RequireRole({"1"})
+    public ApiResponse<TeacherVO> clearHeadClazz(@PathVariable int id) {
+        return ApiResponse.success(teacherApiService.clearHeadClazz(id));
+    }
 }

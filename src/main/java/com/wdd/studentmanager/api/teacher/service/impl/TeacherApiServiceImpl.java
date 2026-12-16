@@ -117,6 +117,37 @@ public class TeacherApiServiceImpl implements TeacherApiService {
         teacherApiMapper.deleteTeacherById(id);
     }
 
+    @Override
+    @Transactional
+    public TeacherVO assignHeadClazz(int id, int clazzId) {
+        if (teacherApiMapper.findVOById(id) == null) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "教师不存在");
+        }
+        if (teacherApiMapper.countClazzById(clazzId) == 0) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "班级不存在");
+        }
+        Integer currentClazzId = teacherApiMapper.findHeadClazzIdByTeacherId(id);
+        if (currentClazzId != null && currentClazzId != clazzId) {
+            throw new BusinessException(ErrorCode.CONFLICT, "该教师已担任其他班级的班主任，一名教师只能带一个班级");
+        }
+        Integer currentHeadTeacherId = teacherApiMapper.findHeadTeacherIdByClazzId(clazzId);
+        if (currentHeadTeacherId != null && currentHeadTeacherId != id) {
+            throw new BusinessException(ErrorCode.CONFLICT, "该班级已有班主任，请先解除原班主任");
+        }
+        teacherApiMapper.assignHeadTeacher(clazzId, id);
+        return teacherApiMapper.findVOById(id);
+    }
+
+    @Override
+    @Transactional
+    public TeacherVO clearHeadClazz(int id) {
+        if (teacherApiMapper.findVOById(id) == null) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "教师不存在");
+        }
+        teacherApiMapper.clearHeadTeacherByTeacherId(id);
+        return teacherApiMapper.findVOById(id);
+    }
+
     /**
      * 校验职称：空值放行，非空时必须是字典内的取值。
      */

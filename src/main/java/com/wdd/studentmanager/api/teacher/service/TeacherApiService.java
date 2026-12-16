@@ -19,4 +19,8 @@ public interface TeacherApiService {
     TeacherVO update(int id, TeacherUpdateRequest request);
 
     void delete(int id, boolean force);
+
+    TeacherVO assignHeadClazz(int id, int clazzId);
+
+    TeacherVO clearHeadClazz(int id);
 }
