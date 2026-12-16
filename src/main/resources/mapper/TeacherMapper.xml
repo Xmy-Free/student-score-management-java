@@ -13,17 +13,19 @@
         <result column="qq" property="qq"/>
         <result column="title" property="title"/>
         <result column="education" property="education"/>
+        <result column="head_clazz_name" property="headClazzName"/>
         <result column="photo" property="photo"/>
     </resultMap>
 
     <select id="queryList" resultMap="TeacherInfo" >
         <!-- 根据条件查询 图书的所有信息 -->
-        SELECT *
-        from s_teacher
+        SELECT t.*, hc.name AS head_clazz_name
+        from s_teacher t
+        LEFT JOIN s_clazz hc ON hc.head_teacher_id = t.id
         <where>
-            <if test="username!=null"> and username LIKE concat("%",#{username},"%") </if>
-            <if test="clazzid!=null"> and clazz_id LIKE concat("%",#{clazzid},"%") </if>
-            <if test="teacherid!=null"> and id = #{teacherid} </if>
+            <if test="username!=null"> and t.username LIKE concat("%",#{username},"%") </if>
+            <if test="clazzid!=null"> and t.clazz_id LIKE concat("%",#{clazzid},"%") </if>
+            <if test="teacherid!=null"> and t.id = #{teacherid} </if>
         </where>
         limit #{startIndex},#{pagesize}
     </select>

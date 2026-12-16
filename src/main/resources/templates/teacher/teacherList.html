@@ -86,6 +86,9 @@
                             <th>电话</th>
                             <th>QQ</th>
                             <th>所属班级</th>
+                            <th>职称</th>
+                            <th>学历</th>
+                            <th>班主任班级</th>
                             <th>照片</th>
                             <th class="cell-actions">操作</th>
                         </tr>
@@ -200,11 +203,11 @@
             }
 
             function renderSkeleton() {
-                body.innerHTML = App.skeletonRows(9, 5);
+                body.innerHTML = App.skeletonRows(12, 5);
             }
 
             function emptyRow(title, desc) {
-                return '<tr class="is-empty"><td colspan="9"><div class="empty-state">' +
+                return '<tr class="is-empty"><td colspan="12"><div class="empty-state">' +
                     '<span class="empty-state-icon" aria-hidden="true">' + App.icon('teacher', 20) + '</span>' +
                     '<p class="empty-state-title">' + esc(title) + '</p>' +
                     '<p class="empty-state-desc">' + esc(desc) + '</p>' +
@@ -232,6 +235,9 @@
                         '<td>' + (row.mobile ? esc(row.mobile) : '<span class="text-muted">—</span>') + '</td>' +
                         '<td>' + (row.qq ? esc(row.qq) : '<span class="text-muted">—</span>') + '</td>' +
                         '<td>' + esc(clazzNameOf(row.clazzId)) + '</td>' +
+                        '<td>' + (row.title ? esc(row.title) : '<span class="text-muted">—</span>') + '</td>' +
+                        '<td>' + (row.education ? esc(row.education) : '<span class="text-muted">—</span>') + '</td>' +
+                        '<td>' + (row.headClazzName ? esc(row.headClazzName) : '<span class="text-muted">—</span>') + '</td>' +
                         '<td>' + avatarHtml(row.username, row.photo) + '</td>' +
                         '<td class="cell-actions"><div class="row-actions">' +
                         '<button class="btn btn-sm" type="button" data-act="edit" data-id="' + esc(row.id) + '">' +
@@ -422,6 +428,26 @@
                         '<input class="input" id="teacherQq" type="text" maxlength="12" autocomplete="off" placeholder="选填，QQ 号码"/>' +
                         '<p class="form-error" data-error="qq" role="alert"></p>' +
                         '</div>' +
+                        '<div class="field" data-field="title">' +
+                        '<label class="field-label" for="teacherTitle">职称</label>' +
+                        '<select class="select" id="teacherTitle">' +
+                        '<option value="">未设置</option>' +
+                        '<option value="助教">助教</option>' +
+                        '<option value="讲师">讲师</option>' +
+                        '<option value="副教授">副教授</option>' +
+                        '<option value="教授">教授</option>' +
+                        '</select>' +
+                        '</div>' +
+                        '<div class="field" data-field="education">' +
+                        '<label class="field-label" for="teacherEducation">学历</label>' +
+                        '<select class="select" id="teacherEducation">' +
+                        '<option value="">未设置</option>' +
+                        '<option value="专科">专科</option>' +
+                        '<option value="本科">本科</option>' +
+                        '<option value="硕士">硕士</option>' +
+                        '<option value="博士">博士</option>' +
+                        '</select>' +
+                        '</div>' +
                         clazzField +
                         '<div class="field span-full" data-field="photo">' +
                         '<span class="field-label">照片</span>' +
@@ -445,6 +471,8 @@
                 var sexSelect = panel.querySelector('#teacherSex');
                 var mobileInput = panel.querySelector('#teacherMobile');
                 var qqInput = panel.querySelector('#teacherQq');
+                var titleSelect = panel.querySelector('#teacherTitle');
+                var educationSelect = panel.querySelector('#teacherEducation');
                 var clazzSelect = panel.querySelector('#teacherClazz');
                 var fileInput = panel.querySelector('#teacherPhoto');
                 var saveBtn = panel.querySelector('[data-act="save"]');
@@ -454,6 +482,8 @@
                     sexSelect.value = row.sex === '女' ? '女' : '男';
                     mobileInput.value = row.mobile || '';
                     qqInput.value = row.qq || '';
+                    titleSelect.value = row.title || '';
+                    educationSelect.value = row.education || '';
                     clazzSelect.value = String(row.clazzId || 0);
                     App.request(CFG.getPhoto, {
                         data: { tid: row.id }
@@ -511,6 +541,8 @@
                     formData.append('sex', sexSelect.value);
                     formData.append('mobile', mobile);
                     formData.append('qq', qq);
+                    formData.append('title', titleSelect.value);
+                    formData.append('education', educationSelect.value);
                     formData.append('clazzId', clazzSelect.value);
                     if (isEdit) formData.append('id', row.id);
                     if (fileInput.files && fileInput.files[0]) {

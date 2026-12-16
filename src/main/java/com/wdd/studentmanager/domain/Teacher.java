@@ -17,6 +17,7 @@ public class Teacher {
     private String qq;
     private String title;//职称
     private String education;//学历
+    private String headClazzName;//担任班主任的班级
     private String photo;//头像
 
     public int getId() {
@@ -97,6 +98,14 @@ public class Teacher {
 
     public void setEducation(String education) {
         this.education = education;
+    }
+
+    public String getHeadClazzName() {
+        return headClazzName;
+    }
+
+    public void setHeadClazzName(String headClazzName) {
+        this.headClazzName = headClazzName;
     }
 
     public String getPhoto() {
