@@ -13,6 +13,8 @@
         <result column="qq" property="qq"/>
         <result column="title" property="title"/>
         <result column="education" property="education"/>
+        <result column="head_clazz_id" property="headClazzId"/>
+        <result column="head_clazz_name" property="headClazzName"/>
         <result column="photo" property="photo"/>
     </resultMap>
 
@@ -29,9 +31,11 @@
 
     <select id="queryPage" resultMap="TeacherVOInfo">
         SELECT t.id, t.sn, t.username, t.clazz_id, c.name AS clazz_name,
-               t.sex, t.mobile, t.qq, t.title, t.education, t.photo
+               t.sex, t.mobile, t.qq, t.title, t.education, t.photo,
+               hc.id AS head_clazz_id, hc.name AS head_clazz_name
         FROM s_teacher t
         LEFT JOIN s_clazz c ON c.id = t.clazz_id
+        LEFT JOIN s_clazz hc ON hc.head_teacher_id = t.id
         <include refid="whereCondition"/>
         ORDER BY t.id DESC
         LIMIT #{offset}, #{size}
@@ -45,9 +49,11 @@
 
     <select id="findVOById" resultMap="TeacherVOInfo">
         SELECT t.id, t.sn, t.username, t.clazz_id, c.name AS clazz_name,
-               t.sex, t.mobile, t.qq, t.title, t.education, t.photo
+               t.sex, t.mobile, t.qq, t.title, t.education, t.photo,
+               hc.id AS head_clazz_id, hc.name AS head_clazz_name
         FROM s_teacher t
         LEFT JOIN s_clazz c ON c.id = t.clazz_id
+        LEFT JOIN s_clazz hc ON hc.head_teacher_id = t.id
         WHERE t.id = #{id}
     </select>
 

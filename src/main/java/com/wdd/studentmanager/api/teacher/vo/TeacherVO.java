@@ -15,6 +15,8 @@ public class TeacherVO {
     private String qq;
     private String title;
     private String education;
+    private Integer headClazzId;
+    private String headClazzName;
     private String photo;
 
     public Integer getId() {
@@ -95,6 +97,22 @@ public class TeacherVO {
 
     public void setEducation(String education) {
         this.education = education;
+    }
+
+    public Integer getHeadClazzId() {
+        return headClazzId;
+    }
+
+    public void setHeadClazzId(Integer headClazzId) {
+        this.headClazzId = headClazzId;
+    }
+
+    public String getHeadClazzName() {
+        return headClazzName;
+    }
+
+    public void setHeadClazzName(String headClazzName) {
+        this.headClazzName = headClazzName;
     }
 
     public String getPhoto() {
