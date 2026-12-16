@@ -1,0 +1,7 @@
+# 测试环境：缓存使用进程内 Caffeine，保证无 Redis / Memurai 的机器也能 mvn test。
+# 其余配置（数据源、MyBatis）继承主 application.yml。
+spring:
+  cache:
+    type: caffeine
+    caffeine:
+      spec: maximumSize=1000,expireAfterWrite=600s

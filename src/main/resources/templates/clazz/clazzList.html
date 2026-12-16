@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/shell :: head('班级管理')}"></head>
+<body class="app-body">
+
+<div class="app-shell">
+    <aside th:replace="~{fragments/shell :: sidebar('clazz')}"></aside>
+
+    <div class="app-main">
+        <header th:replace="~{fragments/shell :: topbar('班级管理','维护班级基础信息与学生规模')}"></header>
+
+        <main class="page"
+              th:attr="data-clazz-list=@{/clazz/getClazzList},
+                       data-student-list=@{/student/getStudentList},
+                       data-clazz-add=@{/clazz/addClazz},
+                       data-clazz-edit=@{/clazz/editClazz},
+                       data-clazz-delete=@{/clazz/deleteClazz}">
+
+            <div class="page-head">
+                <div>
+                    <h1 class="page-title">班级管理</h1>
+                    <p class="page-subtitle">维护班级名称与介绍，班级人数按学生名单实时汇总。</p>
+                </div>
+            </div>
+
+            <div class="table-card">
+                <div class="toolbar">
+                    <div class="toolbar-group">
+                        <label class="search-box" for="clazzSearch">
+                            <span class="search-icon" aria-hidden="true">
+                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                     stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                                    <circle cx="11" cy="11" r="6.4"/>
+                                    <path d="m16.2 16.2 4.3 4.3"/>
+                                </svg>
+                            </span>
+                            <input class="input" id="clazzSearch" type="search" placeholder="搜索班级名称"
+                                   autocomplete="off" aria-label="搜索班级名称"/>
+                        </label>
+                        <button class="btn btn-sm" type="button" id="clazzRefresh">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                 stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M20 12a8 8 0 1 1-2.4-5.7"/>
+                                <path d="M20 4v5h-5"/>
+                            </svg>
+                            刷新
+                        </button>
+                    </div>
+                    <span class="spacer"></span>
+                    <div class="toolbar-group">
+                        <button class="btn btn-sm btn-ghost" type="button" id="clazzBatchDelete" disabled>
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                 stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M4 7h16"/>
+                                <path d="M9.5 7V4.8h5V7"/>
+                                <path d="M6.2 7l.9 13h9.8l.9-13"/>
+                            </svg>
+                            <span data-batch-label>批量删除</span>
+                        </button>
+                        <button class="btn btn-sm btn-primary" type="button" id="clazzAdd">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                 stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M12 5v14M5 12h14"/>
+                            </svg>
+                            新增班级
+                        </button>
+                    </div>
+                </div>
+
+                <div class="table-scroll">
+                    <table class="data-table">
+                        <thead>
+                        <tr>
+                            <th class="col-check">
+                                <input type="checkbox" id="clazzCheckAll" aria-label="全选班级"/>
+                            </th>
+                            <th class="col-num">ID</th>
+                            <th>班级名称</th>
+                            <th>班级介绍</th>
+                            <th>班级人数</th>
+                            <th class="cell-actions">操作</th>
+                        </tr>
+                        </thead>
+                        <tbody id="clazzBody"></tbody>
+                    </table>
+                </div>
+
+                <div id="clazzPager"></div>
+            </div>
+
+        </main>
+    </div>
+</div>
+
+<div th:replace="~{fragments/shell :: toastRoot}"></div>
+
+<script>
+    (function () {
+        'use strict';
+
+        function init() {
+            var root = document.querySelector('main.page');
+            if (!root || !window.App) return;
+
+            var CFG = {
+                list: root.getAttribute('data-clazz-list'),
+                studentList: root.getAttribute('data-student-list'),
+                add: root.getAttribute('data-clazz-add'),
+                edit: root.getAttribute('data-clazz-edit'),
+                del: root.getAttribute('data-clazz-delete')
+            };
+
+            var body = document.getElementById('clazzBody');
+            var pager = document.getElementById('clazzPager');
+            var searchInput = document.getElementById('clazzSearch');
+            var refreshBtn = document.getElementById('clazzRefresh');
+            var addBtn = document.getElementById('clazzAdd');
+            var batchBtn = document.getElementById('clazzBatchDelete');
+            var checkAll = document.getElementById('clazzCheckAll');
+
+            var state = {
+                page: 1,
+                rows: 10,
+                total: 0,
+                clazzName: '',
+                list: [],
+                counts: {},
+                selected: {}
+            };
+
+            function esc(value) {
+                return App.escapeHtml(value === null || value === undefined ? '' : value);
+            }
+
+            function toArray(payload) {
+                if (Array.isArray(payload)) return payload;
+                if (payload && Array.isArray(payload.rows)) return payload.rows;
+                return [];
+            }
+
+            function selectedIds() {
+                return Object.keys(state.selected).filter(function (id) {
+                    return state.selected[id];
+                });
+            }
+
+            function syncBatchButton() {
+                var count = selectedIds().length;
+                batchBtn.disabled = count === 0;
+                var label = batchBtn.querySelector('[data-batch-label]');
+                if (label) label.textContent = count > 0 ? '批量删除（' + count + '）' : '批量删除';
+            }
+
+            function renderSkeleton() {
+                body.innerHTML = App.skeletonRows(6, 5);
+            }
+
+            function emptyRow(title, desc) {
+                return '<tr class="is-empty"><td colspan="6"><div class="empty-state">' +
+                    '<span class="empty-state-icon" aria-hidden="true">' + App.icon('clazz', 20) + '</span>' +
+                    '<p class="empty-state-title">' + esc(title) + '</p>' +
+                    '<p class="empty-state-desc">' + esc(desc) + '</p>' +
+                    '</div></td></tr>';
+            }
+
+            function renderRows() {
+                if (!state.list.length) {
+                    body.innerHTML = emptyRow(
+                        state.clazzName ? '没有匹配的班级' : '暂无班级数据',
+                        state.clazzName ? '换个关键词再试试，或清空搜索条件。' : '点击右上角“新增班级”创建第一个班级。'
+                    );
+                    checkAll.checked = false;
+                    checkAll.disabled = true;
+                    return;
+                }
+
+                checkAll.disabled = false;
+                body.innerHTML = state.list.map(function (row) {
+                    var count = state.counts[String(row.id)] || 0;
+                    var badgeClass = count > 0 ? 'badge badge-accent' : 'badge badge-neutral';
+                    return '<tr data-id="' + esc(row.id) + '">' +
+                        '<td class="col-check"><input type="checkbox" class="check" data-id="' + esc(row.id) +
+                        '" aria-label="选择班级"></td>' +
+                        '<td class="col-num">' + esc(row.id) + '</td>' +
+                        '<td class="cell-strong">' + esc(row.name) + '</td>' +
+                        '<td>' + (row.info ? esc(row.info) : '<span class="text-muted">—</span>') + '</td>' +
+                        '<td><span class="' + badgeClass + '">' + App.formatNumber(count) + ' 人</span></td>' +
+                        '<td class="cell-actions"><div class="row-actions">' +
+                        '<button class="btn btn-sm" type="button" data-act="edit" data-id="' + esc(row.id) + '">' +
+                        App.icon('edit', 14) + ' 编辑</button>' +
+                        '<button class="btn btn-sm is-danger" type="button" data-act="delete" data-id="' + esc(row.id) + '">' +
+                        App.icon('trash', 14) + ' 删除</button>' +
+                        '</div></td>' +
+                        '</tr>';
+                }).join('');
+                checkAll.checked = false;
+            }
+
+            function renderPager() {
+                App.pagination(pager, {
+                    page: state.page,
+                    rows: state.rows,
+                    total: state.total,
+                    onChange: function (next) {
+                        state.page = next.page;
+                        state.rows = next.rows;
+                        load(false);
+                    }
+                });
+            }
+
+            function countStudents(students) {
+                var counts = {};
+                toArray(students).forEach(function (student) {
+                    if (!student) return;
+                    var key = String(student.clazzId);
+                    counts[key] = (counts[key] || 0) + 1;
+                });
+                return counts;
+            }
+
+            function load(showSkeleton) {
+                if (showSkeleton !== false) renderSkeleton();
+
+                var listReq = App.request(CFG.list, {
+                    method: 'POST',
+                    data: {
+                        page: state.page,
+                        rows: state.rows,
+                        clazzName: state.clazzName
+                    }
+                });
+                var countReq = App.request(CFG.studentList, {
+                    data: { page: 1, rows: 1000 }
+                }).catch(function () {
+                    return null;
+                });
+
+                Promise.all([listReq, countReq]).then(function (results) {
+                    var payload = results[0] || {};
+                    state.list = toArray(payload);
+                    state.total = typeof payload.total === 'number' ? payload.total : state.list.length;
+                    state.counts = countStudents(results[1]);
+                    state.selected = {};
+
+                    var pages = Math.max(1, Math.ceil(state.total / state.rows));
+                    if (state.page > pages) {
+                        state.page = pages;
+                        load(false);
+                        return;
+                    }
+
+                    renderRows();
+                    renderPager();
+                    syncBatchButton();
+                }).catch(function (error) {
+                    state.list = [];
+                    state.total = 0;
+                    state.selected = {};
+                    body.innerHTML = emptyRow('班级数据加载失败', error && error.message ? error.message : '请稍后重试。');
+                    renderPager();
+                    syncBatchButton();
+                    App.toast(error && error.message ? error.message : '班级数据加载失败', 'error');
+                });
+            }
+
+            function findRow(id) {
+                for (var i = 0; i < state.list.length; i++) {
+                    if (String(state.list[i].id) === String(id)) return state.list[i];
+                }
+                return null;
+            }
+
+            function setFieldError(panel, key, message) {
+                var field = panel.querySelector('[data-field="' + key + '"]');
+                var error = panel.querySelector('[data-error="' + key + '"]');
+                if (!field || !error) return;
+                field.classList.toggle('has-error', !!message);
+                error.textContent = message || '';
+                error.classList.toggle('is-visible', !!message);
+            }
+
+            function idPayload(ids) {
+                var data = {};
+                ids.forEach(function (id, index) {
+                    data['ids[' + index + ']'] = id;
+                });
+                return data;
+            }
+
+            function openDrawer(row) {
+                var isEdit = !!row;
+                var layer = App.drawer({
+                    title: isEdit ? '编辑班级' : '新增班级',
+                    subtitle: isEdit ? '修改班级名称与介绍' : '填写班级基础信息',
+                    body: '<div class="stack">' +
+                        '<div class="field" data-field="name">' +
+                        '<label class="field-label" for="clazzFormName">班级名称 <span class="req">*</span></label>' +
+                        '<input class="input" id="clazzFormName" type="text" maxlength="50" autocomplete="off" placeholder="请输入班级名称"/>' +
+                        '<p class="form-error" data-error="name" role="alert"></p>' +
+                        '</div>' +
+                        '<div class="field">' +
+                        '<label class="field-label" for="clazzFormInfo">班级介绍</label>' +
+                        '<textarea class="textarea" id="clazzFormInfo" maxlength="255" placeholder="选填，简要介绍该班级"></textarea>' +
+                        '</div>' +
+                        '</div>',
+                    footer: '<button class="btn btn-ghost" type="button" data-act="cancel">取消</button>' +
+                        '<button class="btn btn-primary" type="button" data-act="save">' + (isEdit ? '保存修改' : '创建班级') + '</button>'
+                });
+
+                var panel = layer.panel;
+                var nameInput = panel.querySelector('#clazzFormName');
+                var infoInput = panel.querySelector('#clazzFormInfo');
+                var saveBtn = panel.querySelector('[data-act="save"]');
+
+                if (isEdit) {
+                    nameInput.value = row.name || '';
+                    infoInput.value = row.info || '';
+                }
+
+                panel.querySelector('[data-act="cancel"]').addEventListener('click', layer.close);
+
+                nameInput.addEventListener('input', function () {
+                    setFieldError(panel, 'name', '');
+                });
+
+                saveBtn.addEventListener('click', function () {
+                    var name = nameInput.value.trim();
+                    if (!name) {
+                        setFieldError(panel, 'name', '请输入班级名称');
+                        nameInput.focus();
+                        return;
+                    }
+                    setFieldError(panel, 'name', '');
+
+                    var payload = { name: name, info: infoInput.value.trim() };
+                    if (isEdit) payload.id = row.id;
+
+                    saveBtn.disabled = true;
+                    App.request(isEdit ? CFG.edit : CFG.add, {
+                        method: 'POST',
+                        data: payload
+                    }).then(function (result) {
+                        saveBtn.disabled = false;
+                        if (result && result.success) {
+                            App.toast(result.message || (isEdit ? '修改成功' : '添加成功'), 'success');
+                            layer.close();
+                            if (!isEdit) {
+                                state.page = 1;
+                                state.clazzName = '';
+                                searchInput.value = '';
+                            }
+                            load();
+                        } else {
+                            App.toast((result && result.message) || '保存失败', 'error');
+                        }
+                    }, function (error) {
+                        saveBtn.disabled = false;
+                        App.toast(error && error.message ? error.message : '保存失败', 'error');
+                    });
+                });
+            }
+
+            function remove(ids) {
+                if (!ids.length) return;
+                App.confirm({
+                    title: '删除班级',
+                    message: '将删除所选班级（若班级下存在学生或教师则无法删除），确认继续？',
+                    confirmText: '确认删除',
+                    danger: true
+                }).then(function (ok) {
+                    if (!ok) return;
+                    App.request(CFG.del, {
+                        method: 'POST',
+                        data: idPayload(ids)
+                    }).then(function (result) {
+                        if (result && result.success) {
+                            App.toast(result.message || '删除成功', 'success');
+                            load();
+                        } else {
+                            App.toast((result && result.message) || '删除失败', 'error');
+                        }
+                    }, function (error) {
+                        App.toast(error && error.message ? error.message : '删除失败', 'error');
+                    });
+                });
+            }
+
+            body.addEventListener('click', function (event) {
+                var btn = event.target.closest('button[data-act]');
+                if (!btn) return;
+                var row = findRow(btn.getAttribute('data-id'));
+                if (!row) return;
+                if (btn.getAttribute('data-act') === 'edit') {
+                    openDrawer(row);
+                } else if (btn.getAttribute('data-act') === 'delete') {
+                    remove([row.id]);
+                }
+            });
+
+            body.addEventListener('change', function (event) {
+                var checkbox = event.target.closest('input[type="checkbox"][data-id]');
+                if (!checkbox) return;
+                var id = checkbox.getAttribute('data-id');
+                state.selected[id] = checkbox.checked;
+                var tr = checkbox.closest('tr');
+                if (tr) tr.classList.toggle('is-selected', checkbox.checked);
+                checkAll.checked = state.list.length > 0 && state.list.every(function (row) {
+                    return !!state.selected[String(row.id)];
+                });
+                syncBatchButton();
+            });
+
+            checkAll.addEventListener('change', function () {
+                var checked = checkAll.checked;
+                state.selected = {};
+                body.querySelectorAll('input[type="checkbox"][data-id]').forEach(function (checkbox) {
+                    checkbox.checked = checked;
+                    state.selected[checkbox.getAttribute('data-id')] = checked;
+                    var tr = checkbox.closest('tr');
+                    if (tr) tr.classList.toggle('is-selected', checked);
+                });
+                syncBatchButton();
+            });
+
+            var debouncedSearch = App.debounce(function () {
+                state.clazzName = searchInput.value.trim();
+                state.page = 1;
+                load();
+            }, 300);
+
+            searchInput.addEventListener('input', debouncedSearch);
+            searchInput.addEventListener('keydown', function (event) {
+                if (event.key === 'Enter') {
+                    event.preventDefault();
+                    state.clazzName = searchInput.value.trim();
+                    state.page = 1;
+                    load();
+                }
+            });
+
+            refreshBtn.addEventListener('click', function () {
+                load();
+            });
+
+            addBtn.addEventListener('click', function () {
+                openDrawer(null);
+            });
+
+            batchBtn.addEventListener('click', function () {
+                var ids = selectedIds();
+                if (!ids.length) {
+                    App.toast('请先选择要删除的班级', 'info');
+                    return;
+                }
+                remove(ids);
+            });
+
+            App.bindGlobalSearch(function (value) {
+                searchInput.value = value || '';
+                state.clazzName = (value || '').trim();
+                state.page = 1;
+                load();
+            });
+
+            load();
+        }
+
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', init);
+        } else {
+            init();
+        }
+    })();
+</script>
+
+</body>
+</html>

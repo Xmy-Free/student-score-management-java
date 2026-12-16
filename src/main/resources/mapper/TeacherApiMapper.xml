@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.wdd.studentmanager.mapper.TeacherApiMapper">
+
+    <resultMap type="com.wdd.studentmanager.api.teacher.vo.TeacherVO" id="TeacherVOInfo">
+        <result column="id" property="id"/>
+        <result column="sn" property="sn"/>
+        <result column="username" property="username"/>
+        <result column="clazz_id" property="clazzId"/>
+        <result column="clazz_name" property="clazzName"/>
+        <result column="sex" property="sex"/>
+        <result column="mobile" property="mobile"/>
+        <result column="qq" property="qq"/>
+        <result column="photo" property="photo"/>
+    </resultMap>
+
+    <sql id="whereCondition">
+        <where>
+            <if test="name != null and name != ''">
+                and t.username LIKE concat('%', #{name}, '%')
+            </if>
+            <if test="clazzId != null">
+                and t.clazz_id = #{clazzId}
+            </if>
+        </where>
+    </sql>
+
+    <select id="queryPage" resultMap="TeacherVOInfo">
+        SELECT t.id, t.sn, t.username, t.clazz_id, c.name AS clazz_name,
+               t.sex, t.mobile, t.qq, t.photo
+        FROM s_teacher t
+        LEFT JOIN s_clazz c ON c.id = t.clazz_id
+        <include refid="whereCondition"/>
+        ORDER BY t.id DESC
+        LIMIT #{offset}, #{size}
+    </select>
+
+    <select id="countPage" resultType="long">
+        SELECT count(*)
+        FROM s_teacher t
+        <include refid="whereCondition"/>
+    </select>
+
+    <select id="findVOById" resultMap="TeacherVOInfo">
+        SELECT t.id, t.sn, t.username, t.clazz_id, c.name AS clazz_name,
+               t.sex, t.mobile, t.qq, t.photo
+        FROM s_teacher t
+        LEFT JOIN s_clazz c ON c.id = t.clazz_id
+        WHERE t.id = #{id}
+    </select>
+
+    <select id="countClazzById" resultType="int">
+        SELECT count(*) FROM s_clazz WHERE id = #{clazzId}
+    </select>
+
+    <select id="countBySn" resultType="int">
+        SELECT count(*) FROM s_teacher WHERE sn = #{sn}
+    </select>
+
+    <insert id="insertTeacher" parameterType="com.wdd.studentmanager.domain.Teacher"
+            useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO s_teacher(sn, username, password, clazz_id, sex, mobile, qq, photo)
+        VALUES(#{sn}, #{username}, #{password}, #{clazzId}, #{sex}, #{mobile}, #{qq}, #{photo})
+    </insert>
+
+    <update id="updateTeacher" parameterType="com.wdd.studentmanager.domain.Teacher">
+        UPDATE s_teacher
+        <set>
+            <if test="username != null">username = #{username},</if>
+            <if test="password != null">password = #{password},</if>
+            <if test="clazzId != 0">clazz_id = #{clazzId},</if>
+            <if test="sex != null">sex = #{sex},</if>
+            <if test="mobile != null">mobile = #{mobile},</if>
+            <if test="qq != null">qq = #{qq},</if>
+            <if test="photo != null">photo = #{photo},</if>
+        </set>
+        WHERE id = #{id}
+    </update>
+
+    <select id="countCourseByTeacherId" resultType="int">
+        SELECT count(*) FROM s_course WHERE teacher_id = #{teacherId}
+    </select>
+
+    <delete id="deleteScoresByTeacherId">
+        DELETE FROM s_score
+        WHERE course_id IN (SELECT id FROM s_course WHERE teacher_id = #{teacherId})
+    </delete>
+
+    <delete id="deleteSelectedCourseByTeacherId">
+        DELETE FROM s_selected_course
+        WHERE course_id IN (SELECT id FROM s_course WHERE teacher_id = #{teacherId})
+    </delete>
+
+    <delete id="deleteCoursesByTeacherId">
+        DELETE FROM s_course WHERE teacher_id = #{teacherId}
+    </delete>
+
+    <delete id="deleteTeacherById">
+        DELETE FROM s_teacher WHERE id = #{id}
+    </delete>
+
+</mapper>

@@ -1,0 +1,119 @@
+package com.wdd.studentmanager.api.course.service.impl;
+
+import com.wdd.studentmanager.api.course.dto.CourseCreateRequest;
+import com.wdd.studentmanager.api.course.dto.CourseUpdateRequest;
+import com.wdd.studentmanager.api.course.service.CourseApiService;
+import com.wdd.studentmanager.api.course.vo.CourseVO;
+import com.wdd.studentmanager.common.BusinessException;
+import com.wdd.studentmanager.common.ErrorCode;
+import com.wdd.studentmanager.common.PageResult;
+import com.wdd.studentmanager.domain.Course;
+import com.wdd.studentmanager.mapper.CourseApiMapper;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.Collections;
+import java.util.List;
+
+/**
+ * 课程模块 REST 接口服务实现。
+ */
+@Service
+public class CourseApiServiceImpl implements CourseApiService {
+
+    private final CourseApiMapper courseApiMapper;
+
+    public CourseApiServiceImpl(CourseApiMapper courseApiMapper) {
+        this.courseApiMapper = courseApiMapper;
+    }
+
+    @Override
+    public PageResult<CourseVO> page(int page, int size, String name, Integer teacherId) {
+        int currentPage = page < 1 ? 1 : page;
+        int pageSize = size < 1 ? 10 : size;
+        int offset = (currentPage - 1) * pageSize;
+        String keyword = (name == null || name.isBlank()) ? null : name.trim();
+
+        long total = courseApiMapper.countCourses(keyword, teacherId);
+        List<CourseVO> records = total == 0
+                ? Collections.emptyList()
+                : courseApiMapper.queryPage(keyword, teacherId, offset, pageSize);
+        return new PageResult<>(records, total, currentPage, pageSize);
+    }
+
+    @Override
+    @Cacheable(cacheNames = "courseDetail", key = "#id")
+    public CourseVO detail(Integer id) {
+        CourseVO course = courseApiMapper.findById(id);
+        if (course == null) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "课程不存在");
+        }
+        return course;
+    }
+
+    @Override
+    public CourseVO create(CourseCreateRequest request) {
+        validateTeacher(request.getTeacherId());
+        validateNameUnique(request.getName(), null);
+
+        Course course = new Course();
+        course.setName(request.getName().trim());
+        course.setTeacherId(request.getTeacherId());
+        course.setCourseDate(request.getCourseDate());
+        course.setMaxNum(request.getMaxNum());
+        course.setInfo(request.getInfo());
+        courseApiMapper.insertCourse(course);
+        return courseApiMapper.findById(course.getId());
+    }
+
+    @Override
+    @CacheEvict(cacheNames = "courseDetail", key = "#id")
+    public CourseVO update(Integer id, CourseUpdateRequest request) {
+        CourseVO current = courseApiMapper.findById(id);
+        if (current == null) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "课程不存在");
+        }
+        validateTeacher(request.getTeacherId());
+        validateNameUnique(request.getName(), id);
+        if (request.getMaxNum() < current.getSelectedNum()) {
+            throw new BusinessException(ErrorCode.CONFLICT,
+                    "课程最大人数不能小于当前已选人数(" + current.getSelectedNum() + ")");
+        }
+
+        Course course = new Course();
+        course.setId(id);
+        course.setName(request.getName().trim());
+        course.setTeacherId(request.getTeacherId());
+        course.setCourseDate(request.getCourseDate());
+        course.setMaxNum(request.getMaxNum());
+        course.setInfo(request.getInfo());
+        courseApiMapper.updateCourse(course);
+        return courseApiMapper.findById(id);
+    }
+
+    @Override
+    @Transactional
+    @CacheEvict(cacheNames = "courseDetail", key = "#id")
+    public void delete(Integer id) {
+        if (courseApiMapper.findById(id) == null) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "课程不存在");
+        }
+        courseApiMapper.deleteScoresByCourseId(id);
+        courseApiMapper.deleteSelectedCoursesByCourseId(id);
+        courseApiMapper.deleteCourseById(id);
+    }
+
+    private void validateTeacher(Integer teacherId) {
+        if (courseApiMapper.countTeacherById(teacherId) == 0) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "授课教师不存在");
+        }
+    }
+
+    private void validateNameUnique(String name, Integer excludeId) {
+        if (courseApiMapper.countByNameExcludingId(name.trim(), excludeId) > 0) {
+            throw new BusinessException(ErrorCode.CONFLICT, "课程名称已存在");
+        }
+    }
+}

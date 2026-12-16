@@ -1,0 +1,755 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="utf-8" />
+</head>
+<body>
+
+<!-- ==========================================================================
+     工作台片段：由 system/index.html 引入
+     ========================================================================== -->
+<div id="dashboardRoot" th:fragment="dashboard"
+     th:with="ut=${session != null ? session.usertype : ''},
+              uname=${ut == '1' ? (session.admin?.username ?: '') : (ut == '2' ? (session.student?.username ?: '') : (ut == '3' ? (session.teacher?.username ?: '') : ''))}"
+     th:attr="data-usertype=${ut},
+              data-username=${uname},
+              data-student-list=@{/student/getStudentList},
+              data-teacher-list=@{/teacher/getTeacherList},
+              data-clazz-list=@{/clazz/getClazzList},
+              data-course-list=@{/course/getCourseList},
+              data-score-list=@{/score/getScoreList},
+              data-clazz-combox=@{/clazz/getClazzList},
+              data-course-combox=@{/course/getCourseList}">
+
+    <script th:src="@{/vendor/echarts.common.min.js}"></script>
+
+    <!-- 页头 -->
+    <div class="page-head">
+        <div>
+            <h1 class="page-title">
+                <span id="greetWord">欢迎回来</span>，<span th:text="${#strings.isEmpty(uname) ? '同学' : uname}">同学</span>
+            </h1>
+            <p class="page-subtitle">
+                <span id="todayText">今天</span>
+                <span> · </span>
+                <span th:text="${ut == '2' ? '你的成绩数据一览' : '教学运行数据一览'}">教学运行数据一览</span>
+            </p>
+        </div>
+        <div class="page-actions" th:if="${ut != '2'}">
+            <a class="btn" th:href="@{/student/student_list}">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                     stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M12 5v14M5 12h14" />
+                </svg>
+                新增学生
+            </a>
+            <a class="btn btn-primary" th:href="@{/score/score_list}">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                     stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M4 19V5" />
+                    <path d="M4 19h16" />
+                    <rect x="7.2" y="11.6" width="2.8" height="4.6" rx="1" />
+                    <rect x="13" y="8" width="2.8" height="8.2" rx="1" />
+                </svg>
+                录入成绩
+            </a>
+        </div>
+    </div>
+
+    <!-- 加载失败 -->
+    <div class="panel hidden" id="dashError">
+        <div class="empty-state">
+            <span class="empty-state-icon" aria-hidden="true">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                     stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12 4.6 21 20H3Z" />
+                    <path d="M12 10v4.2" />
+                    <path d="M12 17.2h.01" />
+                </svg>
+            </span>
+            <p class="empty-state-title">数据加载失败</p>
+            <p class="empty-state-desc" id="dashErrorText">请检查网络连接后重试。</p>
+            <button class="btn btn-sm mt-2" type="button" id="dashRetry">重新加载</button>
+        </div>
+    </div>
+
+    <div id="dashContent">
+
+        <!-- KPI：管理员 / 教师 -->
+        <div class="kpi-grid" id="kpiStaff" th:if="${ut != '2'}">
+            <div class="kpi">
+                <span class="kpi-label">学生总数</span>
+                <span class="kpi-value num" data-kpi="students"><span class="skeleton skeleton-line" style="width: 64px; height: 22px;"></span></span>
+                <span class="kpi-foot">全校在册学生</span>
+            </div>
+            <div class="kpi">
+                <span class="kpi-label">教师总数</span>
+                <span class="kpi-value num" data-kpi="teachers"><span class="skeleton skeleton-line" style="width: 64px; height: 22px;"></span></span>
+                <span class="kpi-foot">授课教师</span>
+            </div>
+            <div class="kpi">
+                <span class="kpi-label">班级总数</span>
+                <span class="kpi-value num" data-kpi="classes"><span class="skeleton skeleton-line" style="width: 64px; height: 22px;"></span></span>
+                <span class="kpi-foot">教学班级</span>
+            </div>
+            <div class="kpi">
+                <span class="kpi-label">课程总数</span>
+                <span class="kpi-value num" data-kpi="courses"><span class="skeleton skeleton-line" style="width: 64px; height: 22px;"></span></span>
+                <span class="kpi-foot">开设课程</span>
+            </div>
+        </div>
+
+        <!-- KPI：学生 -->
+        <div class="kpi-grid" id="kpiStudent" th:if="${ut == '2'}">
+            <div class="kpi">
+                <span class="kpi-label">我的成绩数</span>
+                <span class="kpi-value num" data-kpi="myScores"><span class="skeleton skeleton-line" style="width: 64px; height: 22px;"></span></span>
+                <span class="kpi-foot">已录入成绩记录</span>
+            </div>
+            <div class="kpi">
+                <span class="kpi-label">平均分</span>
+                <span class="kpi-value num" data-kpi="myAvg"><span class="skeleton skeleton-line" style="width: 64px; height: 22px;"></span></span>
+                <span class="kpi-foot">个人成绩平均</span>
+            </div>
+            <div class="kpi">
+                <span class="kpi-label">最高分</span>
+                <span class="kpi-value num" data-kpi="myMax"><span class="skeleton skeleton-line" style="width: 64px; height: 22px;"></span></span>
+                <span class="kpi-foot">个人最好成绩</span>
+            </div>
+            <div class="kpi">
+                <span class="kpi-label">及格率</span>
+                <span class="kpi-value num" data-kpi="myPass"><span class="skeleton skeleton-line" style="width: 64px; height: 22px;"></span></span>
+                <span class="kpi-foot">成绩合格占比</span>
+            </div>
+        </div>
+
+        <!-- 管理员 / 教师：班级分布 + 成绩概览 -->
+        <div class="form-grid mt-4" th:if="${ut != '2'}">
+            <section class="panel">
+                <div class="panel-head">
+                    <div>
+                        <p class="panel-title">班级人数分布</p>
+                        <p class="panel-subtitle">按学生所属班级聚合</p>
+                    </div>
+                </div>
+                <div class="panel-body">
+                    <div id="clazzChartLoading" class="skeleton" style="height: 300px; border-radius: 10px;"></div>
+                    <div id="clazzChart" class="chart-box hidden" style="height: 300px;" role="img" aria-label="班级人数分布柱状图"></div>
+                    <div id="clazzChartEmpty" class="empty-state hidden"></div>
+                </div>
+            </section>
+
+            <section class="panel">
+                <div class="panel-head">
+                    <div>
+                        <p class="panel-title">成绩概览</p>
+                        <p class="panel-subtitle">全部成绩记录聚合</p>
+                    </div>
+                </div>
+                <div class="panel-body">
+                    <div class="stat-row">
+                        <span>平均分</span>
+                        <span class="num" data-overview="avg"><span class="skeleton skeleton-line" style="width: 56px; display: inline-block;"></span></span>
+                    </div>
+                    <div class="stat-row">
+                        <span>及格率</span>
+                        <span class="num" data-overview="pass"><span class="skeleton skeleton-line" style="width: 56px; display: inline-block;"></span></span>
+                    </div>
+                    <div class="stat-row">
+                        <span>最高分</span>
+                        <span class="num" data-overview="max"><span class="skeleton skeleton-line" style="width: 56px; display: inline-block;"></span></span>
+                    </div>
+                    <div class="stat-row">
+                        <span>最低分</span>
+                        <span class="num" data-overview="min"><span class="skeleton skeleton-line" style="width: 56px; display: inline-block;"></span></span>
+                    </div>
+                </div>
+            </section>
+        </div>
+
+        <!-- 学生：成绩概览 -->
+        <div class="panel mt-4" th:if="${ut == '2'}">
+            <div class="panel-head">
+                <div>
+                    <p class="panel-title">成绩概览</p>
+                    <p class="panel-subtitle">我的成绩聚合</p>
+                </div>
+            </div>
+            <div class="panel-body">
+                <div class="stat-row">
+                    <span>平均分</span>
+                    <span class="num" data-overview="avg"><span class="skeleton skeleton-line" style="width: 56px; display: inline-block;"></span></span>
+                </div>
+                <div class="stat-row">
+                    <span>及格率</span>
+                    <span class="num" data-overview="pass"><span class="skeleton skeleton-line" style="width: 56px; display: inline-block;"></span></span>
+                </div>
+                <div class="stat-row">
+                    <span>最高分</span>
+                    <span class="num" data-overview="max"><span class="skeleton skeleton-line" style="width: 56px; display: inline-block;"></span></span>
+                </div>
+                <div class="stat-row">
+                    <span>最低分</span>
+                    <span class="num" data-overview="min"><span class="skeleton skeleton-line" style="width: 56px; display: inline-block;"></span></span>
+                </div>
+            </div>
+        </div>
+
+        <!-- 管理员 / 教师：课程排行 + 最近加入学生 -->
+        <div class="form-grid mt-4" th:if="${ut != '2'}">
+            <section class="panel">
+                <div class="panel-head">
+                    <div>
+                        <p class="panel-title">课程平均分排行</p>
+                        <p class="panel-subtitle">按课程聚合，由高到低</p>
+                    </div>
+                </div>
+                <div class="panel-body" id="courseRankBody">
+                    <div class="stack">
+                        <div>
+                            <span class="skeleton skeleton-line w-40"></span>
+                            <div class="skeleton mt-2" style="height: 6px; border-radius: 999px;"></div>
+                        </div>
+                        <div>
+                            <span class="skeleton skeleton-line w-60"></span>
+                            <div class="skeleton mt-2" style="height: 6px; border-radius: 999px;"></div>
+                        </div>
+                        <div>
+                            <span class="skeleton skeleton-line w-40"></span>
+                            <div class="skeleton mt-2" style="height: 6px; border-radius: 999px;"></div>
+                        </div>
+                        <div>
+                            <span class="skeleton skeleton-line w-60"></span>
+                            <div class="skeleton mt-2" style="height: 6px; border-radius: 999px;"></div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <section class="panel">
+                <div class="panel-head">
+                    <div>
+                        <p class="panel-title">最近加入学生</p>
+                        <p class="panel-subtitle">按加入时间倒序 · 最近 5 位</p>
+                    </div>
+                    <div class="panel-actions">
+                        <a class="btn btn-sm btn-ghost" th:href="@{/student/student_list}">查看全部</a>
+                    </div>
+                </div>
+                <div class="panel-body is-flush">
+                    <table class="data-table">
+                        <thead>
+                        <tr>
+                            <th>姓名</th>
+                            <th>学号</th>
+                            <th>班级</th>
+                            <th>性别</th>
+                        </tr>
+                        </thead>
+                        <tbody id="recentStudentsBody"></tbody>
+                    </table>
+                </div>
+            </section>
+        </div>
+
+        <!-- 学生：最近成绩 -->
+        <div class="panel mt-4" th:if="${ut == '2'}">
+            <div class="panel-head">
+                <div>
+                    <p class="panel-title">最近成绩</p>
+                    <p class="panel-subtitle">按录入时间倒序 · 最近 5 条</p>
+                </div>
+                <div class="panel-actions">
+                    <a class="btn btn-sm btn-ghost" th:href="@{/score/score_list}">查看全部</a>
+                </div>
+            </div>
+            <div class="panel-body is-flush">
+                <table class="data-table">
+                    <thead>
+                    <tr>
+                        <th>课程</th>
+                        <th>成绩</th>
+                        <th>备注</th>
+                    </tr>
+                    </thead>
+                    <tbody id="recentScoresBody"></tbody>
+                </table>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        (function () {
+            'use strict';
+
+            function init() {
+                var root = document.getElementById('dashboardRoot');
+                if (!root || !window.App) return;
+
+                var CFG = {
+                    usertype: root.getAttribute('data-usertype') || '',
+                    studentList: root.getAttribute('data-student-list'),
+                    teacherList: root.getAttribute('data-teacher-list'),
+                    clazzList: root.getAttribute('data-clazz-list'),
+                    courseList: root.getAttribute('data-course-list'),
+                    scoreList: root.getAttribute('data-score-list'),
+                    clazzCombox: root.getAttribute('data-clazz-combox'),
+                    courseCombox: root.getAttribute('data-course-combox')
+                };
+
+                var isStudent = CFG.usertype === '2';
+                var reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+                var chart = null;
+
+                var content = document.getElementById('dashContent');
+                var errorPanel = document.getElementById('dashError');
+                var errorText = document.getElementById('dashErrorText');
+                var retryBtn = document.getElementById('dashRetry');
+                var chartEl = document.getElementById('clazzChart');
+                var chartLoading = document.getElementById('clazzChartLoading');
+                var chartEmpty = document.getElementById('clazzChartEmpty');
+                var courseRankBody = document.getElementById('courseRankBody');
+                var recentStudentsBody = document.getElementById('recentStudentsBody');
+                var recentScoresBody = document.getElementById('recentScoresBody');
+
+                function escapeHtml(value) {
+                    return App.escapeHtml(value === null || value === undefined ? '' : value);
+                }
+
+                function toNumber(value) {
+                    var n = Number(value);
+                    return isFinite(n) ? n : 0;
+                }
+
+                function formatScore(value) {
+                    return App.formatNumber(toNumber(value), 1);
+                }
+
+                function listOf(payload) {
+                    if (Array.isArray(payload)) return payload;
+                    if (payload && Array.isArray(payload.rows)) return payload.rows;
+                    return [];
+                }
+
+                function totalOf(payload, list) {
+                    if (payload && typeof payload.total === 'number') return payload.total;
+                    return list.length;
+                }
+
+                function namesById(payload) {
+                    var map = {};
+                    listOf(payload).forEach(function (item) {
+                        if (!item) return;
+                        map[String(item.id)] = item.name;
+                    });
+                    return map;
+                }
+
+                function emptyHtml(icon, title, desc) {
+                    return '<div class="empty-state">' +
+                        '<span class="empty-state-icon" aria-hidden="true">' + App.icon(icon || 'info', 20) + '</span>' +
+                        '<p class="empty-state-title">' + escapeHtml(title) + '</p>' +
+                        '<p class="empty-state-desc">' + escapeHtml(desc || '') + '</p>' +
+                        '</div>';
+                }
+
+                function tableEmpty(colspan, icon, title, desc) {
+                    return '<tr class="is-empty"><td colspan="' + colspan + '">' +
+                        emptyHtml(icon, title, desc) + '</td></tr>';
+                }
+
+                function skeleton(width, height) {
+                    return '<span class="skeleton skeleton-line" style="width: ' + width + '; height: ' + height + ';"></span>';
+                }
+
+                function rankSkeleton() {
+                    var html = '<div class="stack">';
+                    for (var i = 0; i < 4; i++) {
+                        html += '<div>' +
+                            '<span class="skeleton skeleton-line ' + (i % 2 ? 'w-60' : 'w-40') + '"></span>' +
+                            '<div class="skeleton mt-2" style="height: 6px; border-radius: 999px;"></div>' +
+                            '</div>';
+                    }
+                    return html + '</div>';
+                }
+
+                function animateValue(el, target, digits, suffix) {
+                    if (reducedMotion) {
+                        el.textContent = App.formatNumber(target, digits) + (suffix || '');
+                        return;
+                    }
+                    var duration = 720;
+                    var startTime = null;
+                    function step(now) {
+                        if (startTime === null) startTime = now;
+                        var progress = Math.min(1, (now - startTime) / duration);
+                        var eased = 1 - Math.pow(1 - progress, 3);
+                        var value = target * eased;
+                        el.textContent = App.formatNumber(value, digits) + (suffix || '');
+                        if (progress < 1) {
+                            requestAnimationFrame(step);
+                        } else {
+                            el.textContent = App.formatNumber(target, digits) + (suffix || '');
+                        }
+                    }
+                    requestAnimationFrame(step);
+                }
+
+                function setKpi(key, value, digits, suffix) {
+                    var el = root.querySelector('[data-kpi="' + key + '"]');
+                    if (el) animateValue(el, toNumber(value), digits, suffix);
+                }
+
+                function setOverview(key, text) {
+                    var el = root.querySelector('[data-overview="' + key + '"]');
+                    if (el) el.textContent = text;
+                }
+
+                function resetLoading() {
+                    root.querySelectorAll('[data-kpi]').forEach(function (el) {
+                        el.innerHTML = skeleton('64px', '20px');
+                    });
+                    root.querySelectorAll('[data-overview]').forEach(function (el) {
+                        el.innerHTML = skeleton('56px', '14px');
+                    });
+
+                    if (isStudent) {
+                        if (recentScoresBody) recentScoresBody.innerHTML = App.skeletonRows(3, 5);
+                    } else {
+                        if (recentStudentsBody) recentStudentsBody.innerHTML = App.skeletonRows(4, 5);
+                        if (courseRankBody) courseRankBody.innerHTML = rankSkeleton();
+                        if (chart) {
+                            chart.dispose();
+                            chart = null;
+                        }
+                        if (chartLoading) chartLoading.classList.remove('hidden');
+                        if (chartEl) chartEl.classList.add('hidden');
+                        if (chartEmpty) chartEmpty.classList.add('hidden');
+                    }
+                }
+
+                function showError(message) {
+                    if (errorText) errorText.textContent = message || '请检查网络连接后重试。';
+                    if (errorPanel) errorPanel.classList.remove('hidden');
+                    if (content) content.classList.add('hidden');
+                }
+
+                function hideError() {
+                    if (errorPanel) errorPanel.classList.add('hidden');
+                    if (content) content.classList.remove('hidden');
+                }
+
+                function renderOverview(scores) {
+                    if (!scores.length) {
+                        setOverview('avg', '—');
+                        setOverview('pass', '—');
+                        setOverview('max', '—');
+                        setOverview('min', '—');
+                        return;
+                    }
+                    var sum = 0;
+                    var max = -Infinity;
+                    var min = Infinity;
+                    var passed = 0;
+                    scores.forEach(function (item) {
+                        var value = toNumber(item.score);
+                        sum += value;
+                        if (value > max) max = value;
+                        if (value < min) min = value;
+                        if (value >= 60) passed += 1;
+                    });
+                    setOverview('avg', formatScore(sum / scores.length));
+                    setOverview('pass', App.formatNumber(passed / scores.length * 100, 1) + '%');
+                    setOverview('max', formatScore(max));
+                    setOverview('min', formatScore(min));
+                }
+
+                function renderChart(students, clazzNames) {
+                    if (!chartLoading || !chartEl || !chartEmpty) return;
+
+                    var counts = {};
+                    students.forEach(function (student) {
+                        var id = String(student.clazzId === undefined || student.clazzId === null ? '0' : student.clazzId);
+                        counts[id] = (counts[id] || 0) + 1;
+                    });
+
+                    var rows = Object.keys(counts).map(function (id) {
+                        return {
+                            name: clazzNames[id] || ('班级 #' + id),
+                            value: counts[id]
+                        };
+                    }).sort(function (a, b) { return b.value - a.value; });
+
+                    chartLoading.classList.add('hidden');
+                    chartEmpty.classList.add('hidden');
+
+                    if (!rows.length) {
+                        chartEl.classList.add('hidden');
+                        chartEmpty.innerHTML = emptyHtml('chart', '暂无班级数据', '新增班级与学生后，这里会展示人数分布。');
+                        chartEmpty.classList.remove('hidden');
+                        return;
+                    }
+                    if (!window.echarts) {
+                        chartEl.classList.add('hidden');
+                        chartEmpty.innerHTML = emptyHtml('chart', '图表组件未加载', '请刷新页面后重试。');
+                        chartEmpty.classList.remove('hidden');
+                        return;
+                    }
+
+                    chartEl.classList.remove('hidden');
+                    chart = window.echarts.init(chartEl);
+                    chart.setOption({
+                        grid: { left: 8, right: 16, top: 24, bottom: 4, containLabel: true },
+                        tooltip: {
+                            trigger: 'axis',
+                            axisPointer: { type: 'shadow' },
+                            formatter: function (params) {
+                                var item = params && params[0];
+                                return item ? item.name + '：' + item.value + ' 人' : '';
+                            }
+                        },
+                        xAxis: {
+                            type: 'category',
+                            data: rows.map(function (row) { return row.name; }),
+                            axisTick: { show: false },
+                            axisLine: { lineStyle: { color: '#E5E7EB' } },
+                            axisLabel: {
+                                color: '#6B7280',
+                                interval: 0,
+                                rotate: rows.length > 6 ? 28 : 0,
+                                formatter: function (value) {
+                                    return value.length > 8 ? value.slice(0, 7) + '…' : value;
+                                }
+                            }
+                        },
+                        yAxis: {
+                            type: 'value',
+                            minInterval: 1,
+                            axisLabel: { color: '#9CA3AF' },
+                            splitLine: { lineStyle: { color: '#F1F2F4' } }
+                        },
+                        series: [{
+                            type: 'bar',
+                            data: rows.map(function (row) { return row.value; }),
+                            barMaxWidth: 34,
+                            itemStyle: {
+                                color: '#4F46E5',
+                                borderRadius: [6, 6, 0, 0],
+                                barBorderRadius: [6, 6, 0, 0]
+                            },
+                            emphasis: { itemStyle: { color: '#4338CA' } }
+                        }]
+                    });
+                }
+
+                function courseNameOf(score, courseNames) {
+                    if (score && score.courseName) return score.courseName;
+                    var id = score && score.courseId !== undefined && score.courseId !== null ? String(score.courseId) : '0';
+                    return courseNames[id] || ('课程 #' + id);
+                }
+
+                function clazzNameOf(student, clazzNames) {
+                    var id = student && student.clazzId !== undefined && student.clazzId !== null ? String(student.clazzId) : '0';
+                    return clazzNames[id] || ('班级 #' + id);
+                }
+
+                function renderCourseRank(scores, courseNames) {
+                    if (!courseRankBody) return;
+                    var groups = {};
+                    scores.forEach(function (item) {
+                        var id = String(item.courseId === undefined || item.courseId === null ? '0' : item.courseId);
+                        if (!groups[id]) groups[id] = { sum: 0, count: 0 };
+                        groups[id].sum += toNumber(item.score);
+                        groups[id].count += 1;
+                    });
+
+                    var rows = Object.keys(groups).map(function (id) {
+                        var group = groups[id];
+                        return {
+                            name: courseNames[id] || ('课程 #' + id),
+                            count: group.count,
+                            avg: group.sum / group.count
+                        };
+                    }).sort(function (a, b) { return b.avg - a.avg; }).slice(0, 8);
+
+                    if (!rows.length) {
+                        courseRankBody.innerHTML = emptyHtml('score', '暂无成绩数据', '录入成绩后，这里会展示课程平均分排行。');
+                        return;
+                    }
+
+                    courseRankBody.innerHTML = rows.map(function (row) {
+                        var width = Math.max(2, Math.min(100, row.avg));
+                        return '<div class="stat-row" style="flex-direction: column; align-items: stretch; gap: 8px;">' +
+                            '<div class="cluster">' +
+                            '<span class="text-sm truncate" style="max-width: 60%;">' + escapeHtml(row.name) + '</span>' +
+                            '<span class="spacer"></span>' +
+                            '<span class="text-xs text-muted num">' + row.count + ' 条</span>' +
+                            '<span class="num text-strong">' + formatScore(row.avg) + '</span>' +
+                            '</div>' +
+                            '<div class="progress"><div class="progress-bar" style="width: ' + width.toFixed(1) + '%;"></div></div>' +
+                            '</div>';
+                    }).join('');
+                }
+
+                function renderRecentStudents(students, clazzNames) {
+                    if (!recentStudentsBody) return;
+                    var list = students.slice().sort(function (a, b) {
+                        return toNumber(b.id) - toNumber(a.id);
+                    }).slice(0, 5);
+
+                    if (!list.length) {
+                        recentStudentsBody.innerHTML = tableEmpty(4, 'student', '还没有学生', '新增学生后，最新记录会显示在这里。');
+                        return;
+                    }
+
+                    recentStudentsBody.innerHTML = list.map(function (student) {
+                        var name = student.username === null || student.username === undefined ? '—' : String(student.username);
+                        var initial = name && name !== '—' ? name.substring(0, 1) : '?';
+                        return '<tr>' +
+                            '<td><div class="cluster">' +
+                            '<span class="avatar avatar-sm" aria-hidden="true">' + escapeHtml(initial) + '</span>' +
+                            '<span class="cell-strong">' + escapeHtml(name) + '</span>' +
+                            '</div></td>' +
+                            '<td class="mono">' + escapeHtml(student.sn || '—') + '</td>' +
+                            '<td>' + escapeHtml(clazzNameOf(student, clazzNames)) + '</td>' +
+                            '<td><span class="badge badge-neutral">' + escapeHtml(student.sex || '—') + '</span></td>' +
+                            '</tr>';
+                    }).join('');
+                }
+
+                function renderRecentScores(scores, courseNames) {
+                    if (!recentScoresBody) return;
+                    var list = scores.slice().sort(function (a, b) {
+                        return toNumber(b.id) - toNumber(a.id);
+                    }).slice(0, 5);
+
+                    if (!list.length) {
+                        recentScoresBody.innerHTML = tableEmpty(3, 'score', '暂无成绩记录', '老师录入成绩后，这里会显示最近记录。');
+                        return;
+                    }
+
+                    recentScoresBody.innerHTML = list.map(function (score) {
+                        var value = toNumber(score.score);
+                        return '<tr>' +
+                            '<td>' + escapeHtml(courseNameOf(score, courseNames)) + '</td>' +
+                            '<td><span class="num text-strong' + (value < 60 ? ' text-danger' : '') + '">' +
+                            formatScore(value) + '</span></td>' +
+                            '<td class="text-muted">' + escapeHtml(score.remark || '—') + '</td>' +
+                            '</tr>';
+                    }).join('');
+                }
+
+                function render(data) {
+                    var scores = listOf(data.scores);
+                    var courseNames = namesById(data.courseCombox);
+
+                    if (isStudent) {
+                        setKpi('myScores', scores.length, 0, '');
+                        if (scores.length) {
+                            var sum = 0;
+                            var max = -Infinity;
+                            var passed = 0;
+                            scores.forEach(function (item) {
+                                var value = toNumber(item.score);
+                                sum += value;
+                                if (value > max) max = value;
+                                if (value >= 60) passed += 1;
+                            });
+                            setKpi('myAvg', sum / scores.length, 1, '');
+                            setKpi('myMax', max, 1, '');
+                            setKpi('myPass', passed / scores.length * 100, 1, '%');
+                        } else {
+                            setKpi('myAvg', 0, 1, '');
+                            setKpi('myMax', 0, 1, '');
+                            setKpi('myPass', 0, 1, '%');
+                        }
+                        renderRecentScores(scores, courseNames);
+                    } else {
+                        var students = listOf(data.students);
+                        var teachers = listOf(data.teachers);
+                        var classes = listOf(data.classes);
+                        var courses = listOf(data.courses);
+                        var clazzNames = namesById(data.clazzCombox);
+
+                        setKpi('students', totalOf(data.students, students), 0, '');
+                        setKpi('teachers', totalOf(data.teachers, teachers), 0, '');
+                        setKpi('classes', totalOf(data.classes, classes), 0, '');
+                        setKpi('courses', totalOf(data.courses, courses), 0, '');
+
+                        renderChart(students, clazzNames);
+                        renderCourseRank(scores, courseNames);
+                        renderRecentStudents(students, clazzNames);
+                    }
+
+                    renderOverview(scores);
+                }
+
+                function load() {
+                    hideError();
+                    resetLoading();
+
+                    var tasks = [];
+                    var data = {};
+
+                    function fetchInto(key, promise) {
+                        tasks.push(promise.then(function (payload) {
+                            data[key] = payload;
+                        }));
+                    }
+
+                    if (!isStudent) {
+                        fetchInto('students', App.request(CFG.studentList, { data: { page: 1, rows: 1000 } }));
+                        fetchInto('teachers', App.request(CFG.teacherList, { method: 'POST', data: { page: 1, rows: 1000 } }));
+                        fetchInto('classes', App.request(CFG.clazzList, { method: 'POST', data: { page: 1, rows: 1000 } }));
+                        fetchInto('courses', App.request(CFG.courseList, { method: 'POST', data: { page: 1, rows: 1000 } }));
+                        fetchInto('clazzCombox', App.request(CFG.clazzCombox + '?from=combox&page=1&rows=1000', { method: 'POST' }));
+                    }
+                    fetchInto('scores', App.request(CFG.scoreList, { data: { page: 1, rows: 1000 } }));
+                    fetchInto('courseCombox', App.request(CFG.courseCombox + '?from=combox&page=1&rows=1000', { method: 'POST' }));
+
+                    Promise.all(tasks).then(function () {
+                        render(data);
+                    }).catch(function (error) {
+                        showError(error && error.message ? error.message : '数据加载失败，请稍后重试。');
+                    });
+                }
+
+                function setToday() {
+                    var now = new Date();
+                    var weekday = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'][now.getDay()];
+                    var dateEl = document.getElementById('todayText');
+                    var greetEl = document.getElementById('greetWord');
+                    if (dateEl) dateEl.textContent = App.formatDate(now, 'YYYY年MM月DD日') + ' ' + weekday;
+                    if (greetEl) {
+                        var hour = now.getHours();
+                        var word = '欢迎回来';
+                        if (hour < 6) word = '夜深了';
+                        else if (hour < 12) word = '上午好';
+                        else if (hour < 14) word = '中午好';
+                        else if (hour < 18) word = '下午好';
+                        else word = '晚上好';
+                        greetEl.textContent = word;
+                    }
+                }
+
+                retryBtn.addEventListener('click', load);
+                window.addEventListener('resize', App.debounce(function () {
+                    if (chart) chart.resize();
+                }, 150));
+
+                setToday();
+                load();
+            }
+
+            if (document.readyState === 'loading') {
+                document.addEventListener('DOMContentLoaded', init);
+            } else {
+                init();
+            }
+        })();
+    </script>
+</div>
+
+</body>
+</html>

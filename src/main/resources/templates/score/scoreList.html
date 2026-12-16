@@ -1,0 +1,616 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/shell :: head('成绩管理')}"></head>
+<body class="app-body">
+
+<div class="app-shell">
+    <aside th:replace="~{fragments/shell :: sidebar('score')}"></aside>
+
+    <div class="app-main">
+        <header th:replace="~{fragments/shell :: topbar('成绩管理','成绩录入、修改与导出')}"></header>
+
+        <main class="page">
+            <div class="page-head">
+                <div>
+                    <h1 class="page-title">成绩管理</h1>
+                    <p class="page-subtitle">按学生与课程筛选成绩记录，支持录入、批量删除与 Excel 导入导出。</p>
+                </div>
+            </div>
+
+            <section class="table-card">
+                <div class="toolbar">
+                    <div class="toolbar-group">
+                        <label class="sr-only" for="filterStudent">学生</label>
+                        <select class="select" id="filterStudent" style="width: 168px">
+                            <option value="0">全部学生</option>
+                        </select>
+                        <label class="sr-only" for="filterCourse">课程</label>
+                        <select class="select" id="filterCourse" style="width: 168px">
+                            <option value="0">全部课程</option>
+                        </select>
+                        <button class="btn btn-sm" type="button" id="btnSearch">搜索</button>
+                        <button class="btn btn-sm btn-ghost" type="button" id="btnReset">重置</button>
+                    </div>
+                    <div class="spacer"></div>
+                    <div class="toolbar-group">
+                        <button class="btn btn-sm btn-icon btn-ghost" type="button" id="btnRefresh"
+                                title="刷新" aria-label="刷新"></button>
+                        <button class="btn btn-sm" type="button" id="btnBulkDelete"></button>
+                        <div class="toolbar-group" id="staffActions">
+                            <button class="btn btn-sm" type="button" id="btnImport"></button>
+                            <button class="btn btn-sm" type="button" id="btnExport">
+                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                     stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <path d="M12 4.5V16"/>
+                                    <path d="m7 11 5 5 5-5"/>
+                                    <path d="M4.5 16v3.2a1.3 1.3 0 0 0 1.3 1.3h12.4a1.3 1.3 0 0 0 1.3-1.3V16"/>
+                                </svg>
+                                导出
+                            </button>
+                            <button class="btn btn-sm btn-primary" type="button" id="btnAdd"></button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="table-scroll">
+                    <table class="data-table">
+                        <thead>
+                        <tr>
+                            <th class="col-check" id="thCheck">
+                                <input type="checkbox" id="checkAll" aria-label="全选" />
+                            </th>
+                            <th>学生姓名</th>
+                            <th>课程名称</th>
+                            <th>成绩</th>
+                            <th>备注</th>
+                            <th class="cell-actions">操作</th>
+                        </tr>
+                        </thead>
+                        <tbody id="scoreBody"></tbody>
+                    </table>
+                </div>
+
+                <div class="pager" id="pager"></div>
+            </section>
+        </main>
+    </div>
+</div>
+
+<div th:replace="~{fragments/shell :: toastRoot}"></div>
+
+<script th:inline="javascript">
+    (function () {
+        'use strict';
+
+        var API = {
+            list: [[@{/score/getScoreList}]],
+            studentCombo: [[@{/student/getStudentList}]],
+            courseCombo: [[@{/course/getCourseList}]],
+            studentCourses: [[@{/course/getStudentSelectedCourseList}]],
+            add: [[@{/score/addScore}]],
+            edit: [[@{/score/editScore}]],
+            remove: [[@{/score/deleteScore}]],
+            importUrl: [[@{/score/importScore}]],
+            exportUrl: [[@{/score/exportScore}]]
+        };
+
+        var state = { page: 1, pageSize: 10, total: 0, studentid: 0, courseid: 0, keyword: '', data: [] };
+        var students = [];
+        var courses = [];
+        var studentMap = {};
+        var courseMap = {};
+        var selected = {};
+
+        var body = document.getElementById('scoreBody');
+        var pagerEl = document.getElementById('pager');
+        var studentFilter = document.getElementById('filterStudent');
+        var courseFilter = document.getElementById('filterCourse');
+        var checkAll = document.getElementById('checkAll');
+        var roleChip = document.querySelector('.role-chip');
+        var roleText = roleChip ? roleChip.textContent.trim() : '';
+        var isStaff = roleText === '管理员' || roleText === '教师';
+
+        function formatScore(value) {
+            var n = Number(value);
+            if (!isFinite(n)) return '—';
+            return String(parseFloat(n.toFixed(2)));
+        }
+
+        function scoreBadge(value) {
+            var n = Number(value);
+            if (!isFinite(n)) return '<span class="badge badge-neutral">—</span>';
+            var cls = n >= 90 ? 'badge-success'
+                : (n >= 80 ? 'badge-neutral' : (n >= 60 ? 'badge-warning' : 'badge-danger'));
+            return '<span class="badge ' + cls + ' num">' + formatScore(n) + '</span>';
+        }
+
+        function emptyRow(title, desc) {
+            return '<tr class="is-empty"><td colspan="' + (isStaff ? 6 : 5) + '">' +
+                '<div class="empty-state">' +
+                    '<span class="empty-state-icon">' + App.icon('score', 20) + '</span>' +
+                    '<p class="empty-state-title">' + App.escapeHtml(title) + '</p>' +
+                    '<p class="empty-state-desc">' + App.escapeHtml(desc) + '</p>' +
+                '</div></td></tr>';
+        }
+
+        function fillSelect(el, items, labelKey, placeholder) {
+            var html = '<option value="0">' + App.escapeHtml(placeholder) + '</option>';
+            items.forEach(function (item) {
+                html += '<option value="' + item.id + '">' + App.escapeHtml(item[labelKey] || ('#' + item.id)) + '</option>';
+            });
+            el.innerHTML = html;
+        }
+
+        function loadStudents() {
+            return App.request(API.studentCombo + '?from=combox', { method: 'POST', data: { page: 1, rows: 1000 } })
+                .then(function (list) {
+                    students = list || [];
+                    studentMap = {};
+                    students.forEach(function (s) { studentMap[s.id] = s.username; });
+                    fillSelect(studentFilter, students, 'username', '全部学生');
+                });
+        }
+
+        function loadCourses() {
+            return App.request(API.courseCombo + '?from=combox', { method: 'POST', data: { page: 1, rows: 1000 } })
+                .then(function (list) {
+                    courses = list || [];
+                    courseMap = {};
+                    courses.forEach(function (c) { courseMap[c.id] = c.name; });
+                    fillSelect(courseFilter, courses, 'name', '全部课程');
+                });
+        }
+
+        function loadList() {
+            body.innerHTML = App.skeletonRows(isStaff ? 6 : 5, 6);
+            App.request(API.list, {
+                method: 'GET',
+                data: {
+                    page: state.page,
+                    rows: state.pageSize,
+                    studentid: state.studentid,
+                    courseid: state.courseid
+                }
+            }).then(function (res) {
+                state.data = (res && res.rows) || [];
+                state.total = (res && res.total) || 0;
+                selected = {};
+                if (checkAll) {
+                    checkAll.checked = false;
+                    checkAll.indeterminate = false;
+                }
+                renderRows();
+                renderPager();
+                updateBulk();
+            }).catch(function (err) {
+                state.data = [];
+                state.total = 0;
+                body.innerHTML = emptyRow('成绩数据加载失败', err.message || '请稍后重试。');
+                pagerEl.innerHTML = '';
+            });
+        }
+
+        function visibleRows() {
+            var kw = state.keyword.trim().toLowerCase();
+            if (!kw) return state.data;
+            return state.data.filter(function (row) {
+                var name = studentMap[row.studentId] || '';
+                return String(name).toLowerCase().indexOf(kw) > -1;
+            });
+        }
+
+        function renderRows() {
+            var rows = visibleRows();
+            if (!rows.length) {
+                body.innerHTML = state.data.length
+                    ? emptyRow('没有匹配的学生', '尝试更换搜索关键词，或清空顶栏搜索。')
+                    : emptyRow('暂无成绩记录', '调整筛选条件，或录入一条新的成绩。');
+                return;
+            }
+
+            var html = '';
+            rows.forEach(function (row) {
+                var studentName = studentMap[row.studentId] || ('学生 #' + row.studentId);
+                var courseName = courseMap[row.courseId] || ('课程 #' + row.courseId);
+                html += '<tr>' +
+                    (isStaff ? '<td class="col-check"><input type="checkbox" class="check" data-id="' +
+                        row.id + '"' + (selected[row.id] ? ' checked' : '') + ' aria-label="选择该行" /></td>' : '') +
+                    '<td class="cell-strong">' + App.escapeHtml(studentName) + '</td>' +
+                    '<td>' + App.escapeHtml(courseName) + '</td>' +
+                    '<td>' + scoreBadge(row.score) + '</td>' +
+                    '<td>' + (row.remark ? App.escapeHtml(row.remark) : '<span class="text-muted">—</span>') + '</td>' +
+                    '<td class="cell-actions">' + (isStaff
+                        ? '<div class="row-actions"><button class="btn" type="button" data-edit="' + row.id + '">' +
+                            App.icon('edit', 15) + '编辑</button></div>'
+                        : '<span class="text-muted">—</span>') + '</td>' +
+                    '</tr>';
+            });
+            body.innerHTML = html;
+            syncCheckAll();
+        }
+
+        function renderPager() {
+            App.pagination(pagerEl, {
+                page: state.page,
+                rows: state.pageSize,
+                total: state.total,
+                onChange: function (next) {
+                    state.page = next.page;
+                    state.pageSize = next.rows;
+                    loadList();
+                }
+            });
+        }
+
+        function selectedIds() {
+            return Object.keys(selected).filter(function (key) { return selected[key]; });
+        }
+
+        function updateBulk() {
+            var btn = document.getElementById('btnBulkDelete');
+            if (!btn) return;
+            var count = selectedIds().length;
+            btn.innerHTML = App.icon('trash', 15) + (count ? '删除 (' + count + ')' : '批量删除');
+            btn.disabled = count === 0;
+        }
+
+        function syncCheckAll() {
+            if (!checkAll) return;
+            var boxes = body.querySelectorAll('input[data-id]');
+            var checked = 0;
+            boxes.forEach(function (box) { if (box.checked) checked += 1; });
+            checkAll.checked = boxes.length > 0 && checked === boxes.length;
+            checkAll.indeterminate = checked > 0 && checked < boxes.length;
+        }
+
+        function findRow(id) {
+            for (var i = 0; i < state.data.length; i++) {
+                if (String(state.data[i].id) === String(id)) return state.data[i];
+            }
+            return null;
+        }
+
+        function fillStudentOptions(select, value) {
+            var html = '<option value="">请选择学生</option>';
+            students.forEach(function (s) {
+                html += '<option value="' + s.id + '">' + App.escapeHtml(s.username) + '</option>';
+            });
+            select.innerHTML = html;
+            if (value !== undefined && value !== null) select.value = String(value);
+        }
+
+        function loadCoursesForStudent(select, studentId, keepId) {
+            if (!select) return;
+            if (!studentId) {
+                select.innerHTML = '<option value="">请先选择学生</option>';
+                select.disabled = true;
+                return;
+            }
+            select.disabled = true;
+            select.innerHTML = '<option value="">加载中…</option>';
+            App.request(API.studentCourses + '?studentid=' + encodeURIComponent(studentId), { method: 'POST' })
+                .then(function (list) {
+                    list = list || [];
+                    var html = '';
+                    list.forEach(function (c) {
+                        html += '<option value="' + c.id + '">' + App.escapeHtml(c.name || ('#' + c.id)) + '</option>';
+                    });
+                    if (keepId && !list.some(function (c) { return String(c.id) === String(keepId); })) {
+                        html = '<option value="' + keepId + '">' +
+                            App.escapeHtml(courseMap[keepId] || ('课程 #' + keepId)) + '</option>' + html;
+                    }
+                    select.innerHTML = html || '<option value="">该学生暂无可选课程</option>';
+                    if (keepId) select.value = String(keepId);
+                    select.disabled = false;
+                })
+                .catch(function () {
+                    select.innerHTML = '<option value="">课程加载失败</option>';
+                    select.disabled = false;
+                });
+        }
+
+        function openEditor(row) {
+            var isEdit = !!row;
+
+            var bodyHtml =
+                '<form id="scoreForm" novalidate>' +
+                    '<div class="stack">' +
+                        '<div class="field">' +
+                            '<label class="field-label" for="fStudent">学生 <span class="req">*</span></label>' +
+                            '<select class="select" id="fStudent"></select>' +
+                        '</div>' +
+                        '<div class="field">' +
+                            '<label class="field-label" for="fCourse">课程 <span class="req">*</span></label>' +
+                            '<select class="select" id="fCourse" disabled="disabled">' +
+                                '<option value="">请先选择学生</option>' +
+                            '</select>' +
+                        '</div>' +
+                        '<div class="form-grid">' +
+                            '<div class="field">' +
+                                '<label class="field-label" for="fScore">成绩 <span class="req">*</span></label>' +
+                                '<input class="input" type="number" id="fScore" min="0" max="100" step="0.01" placeholder="0 - 100" />' +
+                            '</div>' +
+                            '<div class="field">' +
+                                '<label class="field-label" for="fRemark">备注</label>' +
+                                '<input class="input" type="text" id="fRemark" placeholder="可选" />' +
+                            '</div>' +
+                        '</div>' +
+                        '<p class="form-error" id="formError"></p>' +
+                    '</div>' +
+                '</form>';
+
+            var layer = App.drawer({
+                title: isEdit ? '编辑成绩' : '录入成绩',
+                subtitle: isEdit ? '修改成绩与备注，学生不可更换' : '为学生选择课程并录入成绩',
+                body: bodyHtml,
+                footer: '<button class="btn btn-ghost" type="button" data-act="cancel">取消</button>' +
+                    '<button class="btn btn-primary" type="button" data-act="ok">' +
+                    (isEdit ? '保存修改' : '确认录入') + '</button>'
+            });
+
+            var panel = layer.panel;
+            var studentSelect = panel.querySelector('#fStudent');
+            var courseSelect = panel.querySelector('#fCourse');
+            var scoreInput = panel.querySelector('#fScore');
+            var remarkInput = panel.querySelector('#fRemark');
+            var errorEl = panel.querySelector('#formError');
+
+            function showError(message) {
+                errorEl.textContent = message;
+                errorEl.classList.add('is-visible');
+            }
+
+            fillStudentOptions(studentSelect, isEdit ? row.studentId : '');
+            if (isEdit) {
+                studentSelect.disabled = true;
+                loadCoursesForStudent(courseSelect, row.studentId, row.courseId);
+                scoreInput.value = formatScore(row.score);
+                remarkInput.value = row.remark || '';
+            }
+
+            studentSelect.addEventListener('change', function () {
+                errorEl.classList.remove('is-visible');
+                loadCoursesForStudent(courseSelect, studentSelect.value, null);
+            });
+
+            panel.querySelector('[data-act="cancel"]').addEventListener('click', layer.close);
+
+            panel.querySelector('[data-act="ok"]').addEventListener('click', function () {
+                var studentId = studentSelect.value;
+                var courseId = courseSelect.value;
+                var scoreRaw = scoreInput.value.trim();
+                var scoreValue = Number(scoreRaw);
+
+                if (!studentId) return showError('请选择学生');
+                if (!courseId) return showError('请选择课程');
+                if (scoreRaw === '' || !isFinite(scoreValue) || scoreValue < 0 || scoreValue > 100) {
+                    return showError('请输入 0 - 100 之间的成绩');
+                }
+
+                var payload = {
+                    studentId: studentId,
+                    courseId: courseId,
+                    score: scoreValue,
+                    remark: remarkInput.value.trim()
+                };
+                if (isEdit) payload.id = row.id;
+
+                App.request(isEdit ? API.edit : API.add, { method: 'POST', data: payload })
+                    .then(function (res) {
+                        if (res && res.success) {
+                            App.toast(res.message || (isEdit ? '修改成功' : '录入成功'), 'success');
+                            layer.close();
+                            loadList();
+                        } else {
+                            App.toast((res && res.message) || '保存失败，请重试', 'error');
+                        }
+                    })
+                    .catch(function (err) {
+                        App.toast(err.message || '保存失败，请重试', 'error');
+                    });
+            });
+        }
+
+        function openImport() {
+            var layer = App.modal({
+                title: '导入成绩',
+                subtitle: '支持 .xls / .xlsx，列顺序：学生、课程、成绩、备注',
+                width: 520,
+                body: '<form id="importForm">' +
+                        '<div class="stack">' +
+                            '<label class="upload-zone" for="importFile">' +
+                                '<span class="upload-icon">' + App.icon('upload', 22) + '</span>' +
+                                '<strong>选择 Excel 文件</strong>' +
+                                '<span>点击选择 .xls 或 .xlsx 文件</span>' +
+                                '<input type="file" id="importFile" name="importScore" accept=".xls,.xlsx" />' +
+                            '</label>' +
+                            '<p class="field-hint" id="importName">尚未选择文件</p>' +
+                            '<p class="field-hint" id="importResult" style="white-space: pre-line"></p>' +
+                        '</div>' +
+                    '</form>',
+                footer: '<button class="btn btn-ghost" type="button" data-act="cancel">取消</button>' +
+                    '<button class="btn btn-primary" type="button" data-act="ok">开始导入</button>'
+            });
+
+            var panel = layer.panel;
+            var fileInput = panel.querySelector('#importFile');
+            var nameEl = panel.querySelector('#importName');
+            var resultEl = panel.querySelector('#importResult');
+            var okBtn = panel.querySelector('[data-act="ok"]');
+
+            panel.querySelector('[data-act="cancel"]').addEventListener('click', layer.close);
+
+            fileInput.addEventListener('change', function () {
+                var file = fileInput.files && fileInput.files[0];
+                nameEl.textContent = file ? (file.name + ' · ' + Math.ceil(file.size / 1024) + ' KB') : '尚未选择文件';
+            });
+
+            okBtn.addEventListener('click', function () {
+                var file = fileInput.files && fileInput.files[0];
+                if (!file) {
+                    nameEl.textContent = '请选择需要导入的 Excel 文件';
+                    return;
+                }
+
+                var formData = new FormData();
+                formData.append('importScore', file);
+
+                okBtn.disabled = true;
+                okBtn.innerHTML = '<span class="spinner"></span> 导入中…';
+                resultEl.textContent = '';
+
+                App.request(API.importUrl, { method: 'POST', formData: formData })
+                    .then(function (payload) {
+                        var message = extractMessage(payload);
+                        resultEl.textContent = message || '导入完成';
+                        App.toast((message || '导入完成').split('\n')[0], message.indexOf('失败') > -1 ? 'error' : 'success');
+                        loadList();
+                    })
+                    .catch(function (err) {
+                        resultEl.textContent = '导入失败：' + (err.message || '请检查文件格式后重试');
+                        App.toast('导入失败，请检查文件格式', 'error');
+                    })
+                    .then(function () {
+                        okBtn.disabled = false;
+                        okBtn.textContent = '开始导入';
+                    });
+            });
+        }
+
+        function extractMessage(payload) {
+            if (payload && typeof payload === 'object') {
+                return String(payload.message || '');
+            }
+            var text = payload === null || payload === undefined ? '' : String(payload);
+            if (!text) return '';
+            var holder = document.createElement('div');
+            holder.innerHTML = text;
+            var message = holder.querySelector('#message');
+            return (message ? message.textContent : holder.textContent).trim();
+        }
+
+        function bulkDelete() {
+            var ids = selectedIds();
+            if (!ids.length) {
+                App.toast('请先选择要删除的成绩记录', 'info');
+                return;
+            }
+            App.confirm({
+                title: '删除成绩',
+                message: '确定删除选中的 ' + ids.length + ' 条成绩记录吗？该操作不可撤销。',
+                confirmText: '删除',
+                danger: true
+            }).then(function (ok) {
+                if (!ok) return;
+                Promise.all(ids.map(function (id) {
+                    return App.request(API.remove, { method: 'POST', data: { id: id } });
+                })).then(function (results) {
+                    var failed = results.filter(function (res) { return !res || !res.success; }).length;
+                    if (failed === 0) {
+                        App.toast('删除成功', 'success');
+                        selected = {};
+                        loadList();
+                    } else {
+                        App.toast('有 ' + failed + ' 条记录删除失败，请刷新后重试', 'error');
+                        loadList();
+                    }
+                }).catch(function (err) {
+                    App.toast(err.message || '删除失败，请重试', 'error');
+                });
+            });
+        }
+
+        function bindEvents() {
+            document.getElementById('btnRefresh').innerHTML = App.icon('refresh', 16);
+
+            if (!isStaff) {
+                var actions = document.getElementById('staffActions');
+                if (actions) actions.classList.add('hidden');
+                var headCheck = document.getElementById('thCheck');
+                if (headCheck) headCheck.classList.add('hidden');
+                var hiddenBulk = document.getElementById('btnBulkDelete');
+                if (hiddenBulk) hiddenBulk.classList.add('hidden');
+            }
+
+            var addBtn = document.getElementById('btnAdd');
+            if (addBtn) {
+                addBtn.innerHTML = App.icon('plus', 16) + '录入成绩';
+                addBtn.addEventListener('click', function () { openEditor(null); });
+            }
+
+            var importBtn = document.getElementById('btnImport');
+            if (importBtn) {
+                importBtn.innerHTML = App.icon('upload', 16) + '导入';
+                importBtn.addEventListener('click', openImport);
+            }
+
+            var exportBtn = document.getElementById('btnExport');
+            if (exportBtn) {
+                exportBtn.addEventListener('click', function () {
+                    window.location.href = API.exportUrl + '?studentId=' + state.studentid + '&courseId=' + state.courseid;
+                });
+            }
+
+            document.getElementById('btnSearch').addEventListener('click', function () {
+                state.studentid = studentFilter.value || 0;
+                state.courseid = courseFilter.value || 0;
+                state.page = 1;
+                loadList();
+            });
+
+            document.getElementById('btnReset').addEventListener('click', function () {
+                studentFilter.value = '0';
+                courseFilter.value = '0';
+                state.studentid = 0;
+                state.courseid = 0;
+                state.page = 1;
+                state.keyword = '';
+                loadList();
+            });
+
+            document.getElementById('btnRefresh').addEventListener('click', loadList);
+
+            var bulkBtn = document.getElementById('btnBulkDelete');
+            if (bulkBtn) bulkBtn.addEventListener('click', bulkDelete);
+
+            if (checkAll) {
+                checkAll.addEventListener('change', function () {
+                    body.querySelectorAll('input[data-id]').forEach(function (box) {
+                        box.checked = checkAll.checked;
+                        selected[box.getAttribute('data-id')] = checkAll.checked;
+                    });
+                    updateBulk();
+                });
+            }
+
+            body.addEventListener('change', function (event) {
+                var box = event.target;
+                if (box && box.matches && box.matches('input[data-id]')) {
+                    selected[box.getAttribute('data-id')] = box.checked;
+                    updateBulk();
+                    syncCheckAll();
+                }
+            });
+
+            body.addEventListener('click', function (event) {
+                var trigger = event.target.closest ? event.target.closest('[data-edit]') : null;
+                if (!trigger) return;
+                var row = findRow(trigger.getAttribute('data-edit'));
+                if (row) openEditor(row);
+            });
+
+            App.bindGlobalSearch(function (value) {
+                state.keyword = value || '';
+                renderRows();
+            });
+        }
+
+        document.addEventListener('DOMContentLoaded', function () {
+            bindEvents();
+            Promise.all([loadStudents(), loadCourses()]).then(loadList, loadList);
+        });
+    })();
+</script>
+
+</body>
+</html>

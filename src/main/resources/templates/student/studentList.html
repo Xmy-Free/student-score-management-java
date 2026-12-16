@@ -1,0 +1,742 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/shell :: head('学生管理')}"></head>
+<body class="app-body"
+      th:with="ut=${session != null ? session.usertype : ''}, isStaff=${ut == '1' or ut == '3'}">
+
+<div class="app-shell">
+    <aside th:replace="~{fragments/shell :: sidebar('student')}"></aside>
+
+    <div class="app-main">
+        <header th:replace="~{fragments/shell :: topbar('学生管理','学生档案、班级归属与联系方式')}"></header>
+
+        <main class="page">
+            <div class="page-head">
+                <div>
+                    <h1 class="page-title">学生管理</h1>
+                    <p class="page-subtitle">维护学生档案、班级归属与联系方式，支持照片资料与批量操作。</p>
+                </div>
+                <div class="page-actions" th:if="${isStaff}">
+                    <button class="btn btn-primary" type="button" data-action="add">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                             stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M12 5v14M5 12h14"/>
+                        </svg>
+                        新增学生
+                    </button>
+                </div>
+            </div>
+
+            <section class="table-card">
+                <div class="toolbar">
+                    <label class="search-box" style="width: 240px;">
+                        <span class="search-icon" aria-hidden="true">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                 stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                                <circle cx="11" cy="11" r="6.4"/>
+                                <path d="m16.2 16.2 4.3 4.3"/>
+                            </svg>
+                        </span>
+                        <input class="input" type="search" id="studentSearch" placeholder="搜索学生姓名"
+                               autocomplete="off" aria-label="搜索学生姓名" />
+                    </label>
+
+                    <div class="toolbar-group" th:if="${isStaff}">
+                        <select class="select" id="clazzFilter" style="width: 170px;" aria-label="按班级筛选">
+                            <option value="0">全部班级</option>
+                        </select>
+                        <button class="btn" type="button" data-action="refresh">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                 stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M20 12a8 8 0 1 1-2.4-5.7"/>
+                                <path d="M20 4v5h-5"/>
+                            </svg>
+                            刷新
+                        </button>
+                    </div>
+
+                    <span class="spacer"></span>
+
+                    <button class="btn btn-danger" type="button" data-action="bulk-delete"
+                            th:if="${isStaff}" disabled>
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                             stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M4 7h16"/>
+                            <path d="M9.5 7V4.8h5V7"/>
+                            <path d="M6.2 7l.9 13h9.8l.9-13"/>
+                        </svg>
+                        批量删除
+                    </button>
+                </div>
+
+                <div class="table-scroll">
+                    <table class="data-table" aria-label="学生列表">
+                        <thead>
+                        <tr>
+                            <th class="col-check" th:if="${isStaff}">
+                                <input type="checkbox" class="check" data-check-all="true" aria-label="全选当前页" />
+                            </th>
+                            <th>学号</th>
+                            <th>姓名</th>
+                            <th>电话</th>
+                            <th>QQ</th>
+                            <th>班级</th>
+                            <th>照片</th>
+                            <th class="cell-actions">操作</th>
+                        </tr>
+                        </thead>
+                        <tbody id="studentBody"></tbody>
+                    </table>
+                </div>
+
+                <div class="pager" id="studentPager"></div>
+            </section>
+        </main>
+    </div>
+</div>
+
+<div th:replace="~{fragments/shell :: toastRoot}"></div>
+
+<script th:inline="javascript">
+    (function () {
+        'use strict';
+
+        var LIST_URL = /*[[@{/student/getStudentList}]]*/ '/student/getStudentList';
+        var CLAZZ_URL = /*[[@{/clazz/getClazzList}]]*/ '/clazz/getClazzList';
+        var ADD_URL = /*[[@{/student/addStudent}]]*/ '/student/addStudent';
+        var EDIT_URL = /*[[@{/student/editStudent}]]*/ '/student/editStudent';
+        var DELETE_URL = /*[[@{/student/deleteStudent}]]*/ '/student/deleteStudent';
+        var PHOTO_URL = /*[[@{/system/getPhoto}]]*/ '/system/getPhoto';
+        var IMG_BASE = /*[[@{/upload/imgs/}]]*/ '/upload/imgs/';
+
+        var state = {
+            page: 1,
+            rows: 10,
+            total: 0,
+            studentName: '',
+            clazzid: '0',
+            rowsData: [],
+            selected: {},
+            clazzList: [],
+            clazzMap: {}
+        };
+
+        var dom = {};
+        var isStaff = false;
+        var colCount = 7;
+        var loadToken = 0;
+
+        function init() {
+            dom.searchInput = document.getElementById('studentSearch');
+            dom.clazzFilter = document.getElementById('clazzFilter');
+            dom.body = document.getElementById('studentBody');
+            dom.pager = document.getElementById('studentPager');
+            dom.addBtn = document.querySelector('[data-action="add"]');
+            dom.refreshBtn = document.querySelector('[data-action="refresh"]');
+            dom.bulkBtn = document.querySelector('[data-action="bulk-delete"]');
+            dom.checkAll = document.querySelector('[data-check-all]');
+
+            isStaff = !!dom.checkAll;
+            colCount = document.querySelectorAll('.data-table thead th').length || colCount;
+
+            bindToolbar();
+            bindTable();
+
+            App.bindGlobalSearch(function (value) {
+                dom.searchInput.value = value;
+                state.studentName = value.trim();
+                state.page = 1;
+                load();
+            });
+
+            loadClazz().then(load);
+        }
+
+        /* ------------------------------------------------------------------
+           工具栏 / 表格事件
+           ------------------------------------------------------------------ */
+        function bindToolbar() {
+            var onSearch = App.debounce(function () {
+                state.studentName = dom.searchInput.value.trim();
+                state.page = 1;
+                load();
+            }, 320);
+
+            dom.searchInput.addEventListener('input', onSearch);
+            dom.searchInput.addEventListener('keydown', function (e) {
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    state.studentName = dom.searchInput.value.trim();
+                    state.page = 1;
+                    load();
+                }
+            });
+
+            if (dom.clazzFilter) {
+                dom.clazzFilter.addEventListener('change', function () {
+                    state.clazzid = dom.clazzFilter.value || '0';
+                    state.page = 1;
+                    load();
+                });
+            }
+
+            if (dom.refreshBtn) {
+                dom.refreshBtn.addEventListener('click', function () { load(); });
+            }
+
+            if (dom.addBtn) {
+                dom.addBtn.addEventListener('click', function () { openDrawer('add', null); });
+            }
+
+            if (dom.bulkBtn) {
+                dom.bulkBtn.addEventListener('click', bulkDelete);
+            }
+        }
+
+        function bindTable() {
+            dom.body.addEventListener('click', function (e) {
+                var btn = e.target.closest('[data-action="edit"]');
+                if (!btn) return;
+                var id = btn.getAttribute('data-id');
+                var row = null;
+                for (var i = 0; i < state.rowsData.length; i++) {
+                    if (String(state.rowsData[i].id) === String(id)) {
+                        row = state.rowsData[i];
+                        break;
+                    }
+                }
+                if (row) openDrawer('edit', row);
+            });
+
+            dom.body.addEventListener('change', function (e) {
+                var box = e.target;
+                if (!box || !box.hasAttribute('data-row-check')) return;
+                var id = box.getAttribute('data-row-check');
+                if (box.checked) state.selected[id] = true;
+                else delete state.selected[id];
+                var tr = box.closest('tr');
+                if (tr) tr.classList.toggle('is-selected', box.checked);
+                syncSelection();
+            });
+
+            if (dom.checkAll) {
+                dom.checkAll.addEventListener('change', function () {
+                    var checked = dom.checkAll.checked;
+                    var boxes = dom.body.querySelectorAll('[data-row-check]');
+                    for (var i = 0; i < boxes.length; i++) {
+                        boxes[i].checked = checked;
+                        var id = boxes[i].getAttribute('data-row-check');
+                        if (checked) state.selected[id] = true;
+                        else delete state.selected[id];
+                        var tr = boxes[i].closest('tr');
+                        if (tr) tr.classList.toggle('is-selected', checked);
+                    }
+                    syncSelection();
+                });
+            }
+        }
+
+        function syncSelection() {
+            var count = Object.keys(state.selected).length;
+            if (dom.bulkBtn) dom.bulkBtn.disabled = count === 0;
+            if (!dom.checkAll) return;
+            var boxes = dom.body.querySelectorAll('[data-row-check]');
+            var checkedCount = dom.body.querySelectorAll('[data-row-check]:checked').length;
+            dom.checkAll.checked = boxes.length > 0 && checkedCount === boxes.length;
+            dom.checkAll.indeterminate = checkedCount > 0 && checkedCount < boxes.length;
+        }
+
+        /* ------------------------------------------------------------------
+           班级数据
+           ------------------------------------------------------------------ */
+        function loadClazz() {
+            return App.request(CLAZZ_URL + '?page=1&rows=1000&from=combox', { method: 'POST' })
+                .then(function (list) {
+                    state.clazzList = Array.isArray(list) ? list : [];
+                    state.clazzMap = {};
+                    for (var i = 0; i < state.clazzList.length; i++) {
+                        var clazz = state.clazzList[i];
+                        state.clazzMap[String(clazz.id)] = clazz.name;
+                    }
+                    fillClazzFilter();
+                })
+                .catch(function (err) {
+                    state.clazzList = [];
+                    state.clazzMap = {};
+                    App.toast(err && err.message ? err.message : '班级数据加载失败', 'error');
+                });
+        }
+
+        function fillClazzFilter() {
+            if (!dom.clazzFilter) return;
+            var current = dom.clazzFilter.value || '0';
+            var html = '<option value="0">全部班级</option>';
+            for (var i = 0; i < state.clazzList.length; i++) {
+                var clazz = state.clazzList[i];
+                html += '<option value="' + App.escapeHtml(clazz.id) + '">' +
+                    App.escapeHtml(clazz.name) + '</option>';
+            }
+            dom.clazzFilter.innerHTML = html;
+
+            var exists = false;
+            for (var j = 0; j < dom.clazzFilter.options.length; j++) {
+                if (dom.clazzFilter.options[j].value === current) {
+                    exists = true;
+                    break;
+                }
+            }
+            dom.clazzFilter.value = exists ? current : '0';
+            if (!exists) state.clazzid = '0';
+        }
+
+        function clazzOptionsHtml(selected) {
+            var html = '<option value="">请选择班级</option>';
+            for (var i = 0; i < state.clazzList.length; i++) {
+                var clazz = state.clazzList[i];
+                html += '<option value="' + App.escapeHtml(clazz.id) + '"' +
+                    (String(clazz.id) === String(selected) ? ' selected' : '') + '>' +
+                    App.escapeHtml(clazz.name) + '</option>';
+            }
+            return html;
+        }
+
+        function clazzName(clazzId) {
+            if (clazzId === null || clazzId === undefined || clazzId === '' || String(clazzId) === '0') {
+                return '—';
+            }
+            var name = state.clazzMap[String(clazzId)];
+            if (name === undefined) return App.escapeHtml(String(clazzId));
+            return App.escapeHtml(name);
+        }
+
+        /* ------------------------------------------------------------------
+           列表加载与渲染
+           ------------------------------------------------------------------ */
+        function load() {
+            var token = ++loadToken;
+            state.selected = {};
+            if (dom.checkAll) {
+                dom.checkAll.checked = false;
+                dom.checkAll.indeterminate = false;
+            }
+            if (dom.bulkBtn) dom.bulkBtn.disabled = true;
+
+            dom.body.innerHTML = App.skeletonRows(colCount, 6);
+
+            return App.request(LIST_URL, {
+                data: {
+                    page: state.page,
+                    rows: state.rows,
+                    studentName: state.studentName,
+                    clazzid: state.clazzid
+                }
+            }).then(function (res) {
+                if (token !== loadToken) return;
+
+                var total = Number(res && res.total);
+                if (!isFinite(total) || total < 0) total = 0;
+                state.total = total;
+                state.rowsData = (res && res.rows) || [];
+
+                var pages = Math.max(1, Math.ceil(total / state.rows));
+                if (state.page > pages) {
+                    state.page = pages;
+                    return load();
+                }
+
+                renderRows();
+                renderPager();
+            }).catch(function (err) {
+                if (token !== loadToken) return;
+                var message = err && err.message ? err.message : '加载学生列表失败';
+                state.total = 0;
+                state.rowsData = [];
+                renderEmpty('加载失败', message);
+                renderPager(0);
+                App.toast(message, 'error');
+            });
+        }
+
+        function renderRows() {
+            if (!state.rowsData.length) {
+                renderEmpty('暂无学生数据', '调整搜索条件，或新增学生后再试。');
+                return;
+            }
+
+            var html = '';
+            for (var i = 0; i < state.rowsData.length; i++) {
+                html += rowHtml(state.rowsData[i]);
+            }
+            dom.body.innerHTML = html;
+            bindAvatarFallback(dom.body);
+            syncSelection();
+        }
+
+        function bindAvatarFallback(root) {
+            var imgs = root.querySelectorAll('.avatar img');
+            for (var i = 0; i < imgs.length; i++) {
+                imgs[i].addEventListener('error', function () {
+                    var host = this.parentNode;
+                    if (host && host.dataset) host.textContent = host.dataset.initial || '?';
+                });
+            }
+        }
+
+        function rowHtml(row) {
+            var id = App.escapeHtml(row.id);
+            var username = row.username == null ? '' : String(row.username);
+            var initial = App.escapeHtml(initialOf(row.username));
+            var photo = row.photo ? IMG_BASE + encodeURIComponent(row.photo) : '';
+            var photoAlt = App.escapeHtml(username || '学生照片');
+
+            var html = '<tr data-id="' + id + '">';
+
+            if (isStaff) {
+                html += '<td class="col-check">' +
+                    '<input type="checkbox" class="check" data-row-check="' + id +
+                    '" aria-label="选择 ' + App.escapeHtml(username) + '" />' +
+                    '</td>';
+            }
+
+            html += '<td><span class="mono text-sm">' + (row.sn ? App.escapeHtml(row.sn) : '—') + '</span></td>';
+
+            html += '<td><div class="cluster">' +
+                '<span class="avatar avatar-sm">' + initial + '</span>' +
+                '<span class="cell-strong">' + (username ? App.escapeHtml(username) : '—') + '</span>' +
+                sexBadge(row.sex) +
+                '</div></td>';
+
+            html += '<td>' + (row.mobile ? App.escapeHtml(row.mobile) : '—') + '</td>';
+            html += '<td>' + (row.qq ? '<span class="num">' + App.escapeHtml(row.qq) + '</span>' : '—') + '</td>';
+            html += '<td>' + clazzName(row.clazzId) + '</td>';
+
+            html += '<td>' + (photo
+                ? '<span class="avatar avatar-lg" data-initial="' + initial + '"><img src="' + App.escapeHtml(photo) +
+                    '" alt="' + photoAlt + '" /></span>'
+                : '<span class="avatar avatar-lg">' + initial + '</span>') + '</td>';
+
+            html += '<td class="cell-actions"><div class="row-actions">' +
+                '<button class="btn" type="button" data-action="edit" data-id="' + id + '">' +
+                App.icon('edit', 14) + '编辑</button>' +
+                '</div></td>';
+
+            html += '</tr>';
+            return html;
+        }
+
+        function sexBadge(sex) {
+            var label = sex === '女' ? '女' : (sex === '男' ? '男' : (sex ? String(sex) : '—'));
+            var cls = label === '女' ? 'badge-neutral' : 'badge-accent';
+            return '<span class="badge ' + cls + '">' + App.escapeHtml(label) + '</span>';
+        }
+
+        function initialOf(name) {
+            var text = name == null ? '' : String(name).trim();
+            return text ? text.charAt(0) : '生';
+        }
+
+        function renderEmpty(title, desc) {
+            dom.body.innerHTML = '<tr class="is-empty"><td colspan="' + colCount + '">' +
+                '<div class="empty-state">' +
+                '<span class="empty-state-icon">' + App.icon('student', 22) + '</span>' +
+                '<p class="empty-state-title">' + App.escapeHtml(title) + '</p>' +
+                '<p class="empty-state-desc">' + App.escapeHtml(desc) + '</p>' +
+                '</div></td></tr>';
+        }
+
+        function renderPager(totalOverride) {
+            var total = totalOverride === undefined ? state.total : totalOverride;
+            App.pagination(dom.pager, {
+                page: state.page,
+                rows: state.rows,
+                total: total,
+                onChange: function (next) {
+                    state.page = next.page;
+                    state.rows = next.rows;
+                    load();
+                }
+            });
+
+            var options = dom.pager.querySelectorAll('.page-size option');
+            for (var i = 0; i < options.length; i++) {
+                if (options[i].value === '30') {
+                    options[i].remove();
+                    break;
+                }
+            }
+        }
+
+        /* ------------------------------------------------------------------
+           批量删除
+           ------------------------------------------------------------------ */
+        function bulkDelete() {
+            var ids = Object.keys(state.selected);
+            if (!ids.length) {
+                App.toast('请先选择要删除的学生', 'info');
+                return;
+            }
+
+            App.confirm({
+                title: '批量删除学生',
+                message: '将删除所选 ' + ids.length + ' 名学生及其关联成绩，确认继续？',
+                confirmText: '删除',
+                cancelText: '取消',
+                danger: true
+            }).then(function (ok) {
+                if (!ok) return;
+
+                var body = ids.map(function (id, index) {
+                    return 'ids[' + index + ']=' + encodeURIComponent(id);
+                }).join('&');
+
+                App.request(DELETE_URL, { method: 'POST', data: body }).then(function (res) {
+                    if (res && res.success) {
+                        App.toast(res.message || '删除成功', 'success');
+                        load();
+                    } else {
+                        App.toast(res && res.message ? res.message : '删除失败', 'error');
+                    }
+                }).catch(function (err) {
+                    App.toast(err && err.message ? err.message : '删除失败', 'error');
+                });
+            });
+        }
+
+        /* ------------------------------------------------------------------
+           新增 / 编辑抽屉
+           ------------------------------------------------------------------ */
+        function openDrawer(mode, row) {
+            var isEdit = mode === 'edit';
+            var previewUrl = null;
+            var saving = false;
+
+            var layer = App.drawer({
+                title: isEdit ? '编辑学生' : '新增学生',
+                subtitle: isEdit ? '更新学生档案、班级归属与照片' : '填写学生基础信息并分配班级',
+                body: buildForm(isEdit, row),
+                footer: '<button class="btn btn-ghost" type="button" data-act="cancel">取消</button>' +
+                    '<button class="btn btn-primary" type="button" data-act="save">' +
+                    (isEdit ? '保存修改' : '新增学生') + '</button>',
+                onClose: function () {
+                    if (previewUrl) {
+                        URL.revokeObjectURL(previewUrl);
+                        previewUrl = null;
+                    }
+                }
+            });
+
+            var form = layer.panel.querySelector('.form-grid');
+            var fileInput = layer.panel.querySelector('[data-file-input]');
+            var preview = layer.panel.querySelector('[data-photo-preview]');
+            var saveBtn = layer.panel.querySelector('[data-act="save"]');
+            var cancelBtn = layer.panel.querySelector('[data-act="cancel"]');
+
+            function setPreview(src) {
+                preview.innerHTML = src
+                    ? '<img src="' + App.escapeHtml(src) + '" alt="照片预览" />'
+                    : '';
+            }
+
+            fileInput.addEventListener('change', function () {
+                var file = fileInput.files && fileInput.files[0];
+                if (!file) return;
+                if (previewUrl) URL.revokeObjectURL(previewUrl);
+                previewUrl = URL.createObjectURL(file);
+                setPreview(previewUrl);
+            });
+
+            if (isEdit && row && row.id) {
+                App.request(PHOTO_URL + '?sid=' + encodeURIComponent(row.id)).then(function (res) {
+                    if (res && res.imgurl) {
+                        setPreview(IMG_BASE + encodeURIComponent(res.imgurl));
+                    }
+                }).catch(function () {
+                    /* 无照片或读取失败时不展示 */
+                });
+            }
+
+            ['input', 'change'].forEach(function (eventName) {
+                form.addEventListener(eventName, function (e) {
+                    var fieldEl = e.target.closest('.field');
+                    if (fieldEl) clearFieldError(fieldEl);
+                });
+            });
+
+            form.addEventListener('submit', function (e) {
+                e.preventDefault();
+                submit();
+            });
+
+            saveBtn.addEventListener('click', submit);
+            if (cancelBtn) cancelBtn.addEventListener('click', layer.close);
+
+            function submit() {
+                if (saving) return;
+                clearErrors();
+
+                var usernameEl = form.querySelector('[name="username"]');
+                var passwordEl = form.querySelector('[name="password"]');
+                var clazzEl = form.querySelector('[name="clazzId"]');
+                var username = usernameEl ? usernameEl.value.trim() : '';
+                var password = passwordEl ? passwordEl.value : '';
+                var clazzId = clazzEl ? clazzEl.value : '';
+                var valid = true;
+
+                if (!username) {
+                    setFieldError('username', '请输入学生姓名');
+                    valid = false;
+                }
+                if (!isEdit && !password) {
+                    setFieldError('password', '请设置登录密码');
+                    valid = false;
+                }
+                if (!clazzId) {
+                    setFieldError('clazzId', '请选择班级');
+                    valid = false;
+                }
+                if (!valid) return;
+
+                var formData = new FormData();
+                formData.append('username', username);
+                if (!isEdit) formData.append('password', password);
+                formData.append('sex', form.querySelector('[name="sex"]').value || '男');
+                formData.append('mobile', form.querySelector('[name="mobile"]').value.trim());
+                formData.append('qq', form.querySelector('[name="qq"]').value.trim());
+                formData.append('clazzId', clazzId);
+                if (isEdit) formData.append('id', String(row.id));
+
+                var file = fileInput.files && fileInput.files[0];
+                if (file) formData.append('file', file);
+
+                saving = true;
+                saveBtn.disabled = true;
+
+                App.request(isEdit ? EDIT_URL : ADD_URL, {
+                    method: 'POST',
+                    formData: formData
+                }).then(function (res) {
+                    if (res && res.success) {
+                        App.toast('保存成功', 'success');
+                        layer.close();
+                        load();
+                    } else {
+                        saving = false;
+                        saveBtn.disabled = false;
+                        App.toast(res && res.message ? res.message : '保存失败', 'error');
+                    }
+                }).catch(function (err) {
+                    saving = false;
+                    saveBtn.disabled = false;
+                    App.toast(err && err.message ? err.message : '保存失败', 'error');
+                });
+            }
+
+            function setFieldError(name, message) {
+                var fieldEl = form.querySelector('[data-field="' + name + '"]');
+                if (!fieldEl) return;
+                fieldEl.classList.add('has-error');
+                var errorEl = fieldEl.querySelector('[data-error]');
+                if (errorEl) {
+                    errorEl.textContent = message;
+                    errorEl.classList.add('is-visible');
+                }
+            }
+
+            function clearFieldError(fieldEl) {
+                fieldEl.classList.remove('has-error');
+                var errorEl = fieldEl.querySelector('[data-error]');
+                if (errorEl) {
+                    errorEl.textContent = '';
+                    errorEl.classList.remove('is-visible');
+                }
+            }
+
+            function clearErrors() {
+                var fields = form.querySelectorAll('.field');
+                for (var i = 0; i < fields.length; i++) {
+                    clearFieldError(fields[i]);
+                }
+            }
+        }
+
+        function buildForm(isEdit, row) {
+            var username = row ? row.username : '';
+            var sex = row && row.sex === '女' ? '女' : '男';
+            var mobile = row ? row.mobile : '';
+            var qq = row ? row.qq : '';
+            var clazzId = row ? row.clazzId : '';
+
+            var html = '<form class="form-grid" novalidate>';
+
+            if (isEdit) {
+                html += '<input type="hidden" name="id" value="' + App.escapeHtml(row.id) + '" />';
+            }
+
+            html += field('username', '姓名', true, 'span-2',
+                '<input class="input" id="f-username" name="username" type="text" maxlength="20" ' +
+                'autocomplete="off" placeholder="请输入学生姓名" value="' +
+                App.escapeHtml(username) + '" />');
+
+            if (!isEdit) {
+                html += field('password', '登录密码', true, 'span-2',
+                    '<input class="input" id="f-password" name="password" type="password" maxlength="32" ' +
+                    'autocomplete="new-password" placeholder="设置初始登录密码" />');
+            }
+
+            html += field('sex', '性别', false, '',
+                '<select class="select" id="f-sex" name="sex">' +
+                '<option value="男"' + (sex === '男' ? ' selected' : '') + '>男</option>' +
+                '<option value="女"' + (sex === '女' ? ' selected' : '') + '>女</option>' +
+                '</select>');
+
+            html += field('mobile', '电话', false, '',
+                '<input class="input" id="f-mobile" name="mobile" type="tel" maxlength="20" ' +
+                'autocomplete="off" placeholder="学生联系电话" value="' +
+                App.escapeHtml(mobile) + '" />');
+
+            html += field('qq', 'QQ', false, '',
+                '<input class="input" id="f-qq" name="qq" type="text" maxlength="20" ' +
+                'autocomplete="off" placeholder="QQ 号码" value="' +
+                App.escapeHtml(qq) + '" />');
+
+            html += field('clazzId', '班级', true, '',
+                '<select class="select" id="f-clazzId" name="clazzId">' +
+                clazzOptionsHtml(clazzId) + '</select>');
+
+            html += photoField(isEdit);
+            html += '</form>';
+            return html;
+        }
+
+        function field(name, label, required, spanClass, control) {
+            return '<div class="field ' + (spanClass || '') + '" data-field="' + name + '">' +
+                '<label class="field-label" for="f-' + name + '">' + label +
+                (required ? ' <span class="req">*</span>' : '') + '</label>' +
+                control +
+                '<p class="form-error" data-error></p>' +
+                '</div>';
+        }
+
+        function photoField(isEdit) {
+            return '<div class="field span-full" data-field="file">' +
+                '<span class="field-label">照片 <span class="text-muted text-xs">可选</span></span>' +
+                '<label class="upload-zone">' +
+                '<span class="upload-icon" aria-hidden="true">' + App.icon('upload', 22) + '</span>' +
+                '<strong>' + (isEdit ? '选择新照片替换当前照片' : '选择学生照片') + '</strong>' +
+                '<span class="text-xs">支持 JPG / PNG，选择后即时预览</span>' +
+                '<input type="file" accept="image/*" data-file-input />' +
+                '</label>' +
+                '<div class="upload-preview" data-photo-preview></div>' +
+                '</div>';
+        }
+
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', init);
+        } else {
+            init();
+        }
+    })();
+</script>
+
+</body>
+</html>

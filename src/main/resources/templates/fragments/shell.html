@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:fragment="head(title)">
+    <meta charset="utf-8" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="renderer" content="webkit" />
+    <title th:text="${title} + ' · 学生成绩管理系统'">学生成绩管理系统</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}" />
+    <script th:src="@{/js/app.js}"></script>
+</head>
+
+<body>
+
+<!-- ==========================================================================
+     侧栏
+     active 可选：dashboard / student / clazz / teacher / course / score /
+                  personal
+     ========================================================================== -->
+<aside class="sidebar" th:fragment="sidebar(active)"
+       th:with="ut=${session != null ? session.usertype : ''},
+                isStaff=${ut == '1' or ut == '3'},
+                isStudent=${ut == '2'},
+                uname=${ut == '1' ? (session.admin?.username ?: '') : (ut == '2' ? (session.student?.username ?: '') : (ut == '3' ? (session.teacher?.username ?: '') : ''))},
+                roleLabel=${ut == '1' ? '管理员' : (ut == '2' ? '学生' : (ut == '3' ? '教师' : '访客'))}">
+
+    <a class="sidebar-brand" th:href="@{/system/index}" title="学生成绩管理系统">
+        <span class="brand-mark" aria-hidden="true">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                 stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M22 9.6 12 4.5 2 9.6l10 5.1 10-5.1Z"/>
+                <path d="M6 11.8v4.6c0 1.7 2.7 3 6 3s6-1.3 6-3v-4.6"/>
+            </svg>
+        </span>
+        <span class="brand-text">
+            <strong>StudentManager</strong>
+            <small>学生成绩管理系统</small>
+        </span>
+    </a>
+
+    <nav class="sidebar-nav" aria-label="主导航">
+        <span class="nav-indicator" aria-hidden="true"></span>
+
+        <div class="nav-group">
+            <p class="nav-label">概览</p>
+            <a class="nav-item" th:classappend="${active == 'dashboard' ? 'is-active' : ''}"
+               th:href="@{/system/index}" title="工作台">
+                <span class="nav-icon" aria-hidden="true">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                         stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                        <rect x="3" y="3" width="7.5" height="7.5" rx="1.8"/>
+                        <rect x="13.5" y="3" width="7.5" height="7.5" rx="1.8"/>
+                        <rect x="3" y="13.5" width="7.5" height="7.5" rx="1.8"/>
+                        <rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.8"/>
+                    </svg>
+                </span>
+                <span class="nav-text">工作台</span>
+            </a>
+        </div>
+
+        <!-- 管理员 / 教师 -->
+        <div class="nav-group" th:if="${isStaff}">
+            <p class="nav-label">教务管理</p>
+
+            <a class="nav-item" th:classappend="${active == 'student' ? 'is-active' : ''}"
+               th:href="@{/student/student_list}" title="学生管理">
+                <span class="nav-icon" aria-hidden="true">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                         stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M22 9.6 12 4.5 2 9.6l10 5.1 10-5.1Z"/>
+                        <path d="M6 11.8v4.6c0 1.7 2.7 3 6 3s6-1.3 6-3v-4.6"/>
+                    </svg>
+                </span>
+                <span class="nav-text">学生管理</span>
+            </a>
+
+            <a class="nav-item" th:classappend="${active == 'clazz' ? 'is-active' : ''}"
+               th:href="@{/clazz/clazz_list}" title="班级管理">
+                <span class="nav-icon" aria-hidden="true">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                         stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M3 20.5V8l9-4.5L21 8v12.5"/>
+                        <path d="M9.5 20.5v-5.5h5v5.5"/>
+                    </svg>
+                </span>
+                <span class="nav-text">班级管理</span>
+            </a>
+
+            <a class="nav-item" th:classappend="${active == 'teacher' ? 'is-active' : ''}"
+               th:href="@{/teacher/teacher_list}" title="教师管理">
+                <span class="nav-icon" aria-hidden="true">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                         stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                        <rect x="3" y="3.5" width="18" height="12" rx="1.6"/>
+                        <path d="M8 20.5h8"/>
+                        <path d="M12 15.5v5"/>
+                    </svg>
+                </span>
+                <span class="nav-text">教师管理</span>
+            </a>
+
+            <a class="nav-item" th:classappend="${active == 'course' ? 'is-active' : ''}"
+               th:href="@{/course/course_list}" title="课程管理">
+                <span class="nav-icon" aria-hidden="true">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                         stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M4.8 4.5A1.8 1.8 0 0 1 6.6 2.7H20v14.6H6.6a1.8 1.8 0 0 0-1.8 1.8Z"/>
+                        <path d="M8.2 6.6h7.6M8.2 10.2h5.6"/>
+                    </svg>
+                </span>
+                <span class="nav-text">课程管理</span>
+            </a>
+
+            <a class="nav-item" th:classappend="${active == 'score' ? 'is-active' : ''}"
+               th:href="@{/score/score_list}" title="成绩列表">
+                <span class="nav-icon" aria-hidden="true">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                         stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M4 19V5"/>
+                        <path d="M4 19h16"/>
+                        <rect x="7.2" y="11.6" width="2.8" height="4.6" rx="1"/>
+                        <rect x="13" y="8" width="2.8" height="8.2" rx="1"/>
+                    </svg>
+                </span>
+                <span class="nav-text">成绩列表</span>
+            </a>
+        </div>
+
+        <!-- 学生 -->
+        <div class="nav-group" th:if="${isStudent}">
+            <p class="nav-label">我的学习</p>
+
+            <a class="nav-item" th:classappend="${active == 'student' ? 'is-active' : ''}"
+               th:href="@{/student/student_list}" title="我的信息">
+                <span class="nav-icon" aria-hidden="true">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                         stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="12" cy="8" r="3.4"/>
+                        <path d="M5 20a7 7 0 0 1 14 0"/>
+                    </svg>
+                </span>
+                <span class="nav-text">我的信息</span>
+            </a>
+
+            <a class="nav-item" th:classappend="${active == 'score' ? 'is-active' : ''}"
+               th:href="@{/score/score_list}" title="我的成绩">
+                <span class="nav-icon" aria-hidden="true">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                         stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M4 19V5"/>
+                        <path d="M4 19h16"/>
+                        <rect x="7.2" y="11.6" width="2.8" height="4.6" rx="1"/>
+                        <rect x="13" y="8" width="2.8" height="8.2" rx="1"/>
+                    </svg>
+                </span>
+                <span class="nav-text">我的成绩</span>
+            </a>
+        </div>
+
+        <div class="nav-group">
+            <p class="nav-label">账户</p>
+            <a class="nav-item" th:classappend="${active == 'personal' ? 'is-active' : ''}"
+               th:href="@{/system/personalView}" title="个人中心">
+                <span class="nav-icon" aria-hidden="true">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                         stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="12" cy="8" r="3.4"/>
+                        <path d="M5 20a7 7 0 0 1 14 0"/>
+                    </svg>
+                </span>
+                <span class="nav-text">个人中心</span>
+            </a>
+        </div>
+    </nav>
+
+    <div class="sidebar-footer">
+        <div class="sidebar-user">
+            <span class="avatar" th:text="${#strings.isEmpty(uname) ? '访' : #strings.substring(uname,0,1)}">管</span>
+            <span class="sidebar-user-text">
+                <span class="sidebar-user-name" th:text="${#strings.isEmpty(uname) ? '未登录' : uname}">未登录</span>
+                <span class="sidebar-user-role" th:text="${roleLabel}">访客</span>
+            </span>
+        </div>
+        <a class="sidebar-logout" th:href="@{/system/logout}" title="退出登录" aria-label="退出登录">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                 stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"/>
+                <path d="m10 8-4 4 4 4"/>
+                <path d="M6 12h10"/>
+            </svg>
+        </a>
+    </div>
+</aside>
+
+<!-- ==========================================================================
+     顶栏
+     ========================================================================== -->
+<header class="topbar" th:fragment="topbar(title, subtitle)"
+        th:with="ut=${session != null ? session.usertype : ''},
+                 uname=${ut == '1' ? (session.admin?.username ?: '') : (ut == '2' ? (session.student?.username ?: '') : (ut == '3' ? (session.teacher?.username ?: '') : ''))},
+                 roleLabel=${ut == '1' ? '管理员' : (ut == '2' ? '学生' : (ut == '3' ? '教师' : '访客'))}">
+
+    <button class="btn btn-icon btn-ghost topbar-toggle" type="button"
+            data-sidebar-toggle="true" aria-label="展开或收起导航">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 6.5h16M4 12h16M4 17.5h16"/>
+        </svg>
+    </button>
+
+    <div class="topbar-lead">
+        <nav class="breadcrumb" aria-label="面包屑">
+            <a th:href="@{/system/index}">首页</a>
+            <span class="breadcrumb-sep" aria-hidden="true">/</span>
+            <span th:text="${title}">页面</span>
+        </nav>
+        <p class="topbar-subtitle" th:text="${subtitle}">页面说明</p>
+    </div>
+
+    <div class="topbar-actions">
+        <label class="topbar-search">
+            <span class="topbar-search-icon" aria-hidden="true">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                     stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="11" cy="11" r="6.4"/>
+                    <path d="m16.2 16.2 4.3 4.3"/>
+                </svg>
+            </span>
+            <input type="search" placeholder="搜索学生、班级、课程…" data-global-search="true"
+                   aria-label="全局搜索" autocomplete="off" />
+        </label>
+
+        <span class="role-chip" th:text="${roleLabel}">访客</span>
+
+        <span class="topbar-user">
+            <span class="avatar avatar-sm"
+                  th:text="${#strings.isEmpty(uname) ? '访' : #strings.substring(uname,0,1)}">管</span>
+            <span class="topbar-user-name" th:text="${#strings.isEmpty(uname) ? '未登录' : uname}">未登录</span>
+        </span>
+
+        <a class="btn btn-icon btn-ghost" th:href="@{/system/logout}" title="退出登录" aria-label="退出登录">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                 stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"/>
+                <path d="m10 8-4 4 4 4"/>
+                <path d="M6 12h10"/>
+            </svg>
+        </a>
+    </div>
+</header>
+
+<!-- ==========================================================================
+     Toast 容器
+     ========================================================================== -->
+<div class="toast-root" th:fragment="toastRoot" aria-live="polite" aria-atomic="false"></div>
+
+</body>
+</html>

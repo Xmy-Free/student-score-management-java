@@ -1,0 +1,41 @@
+package com.wdd.studentmanager.mapper;
+
+import com.wdd.studentmanager.api.teacher.vo.TeacherVO;
+import com.wdd.studentmanager.domain.Teacher;
+import org.apache.ibatis.annotations.Param;
+
+import java.util.List;
+
+/**
+ * 教师 REST 接口专用 Mapper。
+ */
+public interface TeacherApiMapper {
+
+    List<TeacherVO> queryPage(@Param("name") String name,
+                              @Param("clazzId") Integer clazzId,
+                              @Param("offset") int offset,
+                              @Param("size") int size);
+
+    long countPage(@Param("name") String name,
+                   @Param("clazzId") Integer clazzId);
+
+    TeacherVO findVOById(@Param("id") int id);
+
+    int countClazzById(@Param("clazzId") int clazzId);
+
+    int countBySn(@Param("sn") String sn);
+
+    int insertTeacher(Teacher teacher);
+
+    int updateTeacher(Teacher teacher);
+
+    int countCourseByTeacherId(@Param("teacherId") int teacherId);
+
+    int deleteScoresByTeacherId(@Param("teacherId") int teacherId);
+
+    int deleteSelectedCourseByTeacherId(@Param("teacherId") int teacherId);
+
+    int deleteCoursesByTeacherId(@Param("teacherId") int teacherId);
+
+    int deleteTeacherById(@Param("id") int id);
+}

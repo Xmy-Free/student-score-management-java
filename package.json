@@ -1,0 +1,23 @@
+{
+  "name": "studentmanager-master",
+  "version": "1.0.0",
+  "description": "面向教务场景的学生成绩管理系统，包含**学生、教师、班级、课程、成绩**五个并列业务模块，支持管理员、教师、学生三种角色登录与差异化权限控制。系统同时提供 Thymeleaf 管理页面与 `/api/**` REST 接口。",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Xmy-Free/student-score-management-java.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/Xmy-Free/student-score-management-java/issues"
+  },
+  "homepage": "https://github.com/Xmy-Free/student-score-management-java#readme",
+  "dependencies": {
+    "playwright": "^1.55.0"
+  }
+}

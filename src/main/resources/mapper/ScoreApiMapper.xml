@@ -1,0 +1,105 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.wdd.studentmanager.mapper.ScoreApiMapper">
+
+    <sql id="ScoreColumns">
+        sc.id,
+        sc.student_id AS studentId,
+        st.username AS studentName,
+        sc.course_id AS courseId,
+        c.name AS courseName,
+        sc.score,
+        sc.remark
+    </sql>
+
+    <sql id="ScoreFromWhere">
+        FROM s_score sc
+        INNER JOIN s_student st ON sc.student_id = st.id
+        INNER JOIN s_course c ON sc.course_id = c.id
+        <where>
+            <if test="studentId != null"> AND sc.student_id = #{studentId} </if>
+            <if test="courseId != null"> AND sc.course_id = #{courseId} </if>
+        </where>
+    </sql>
+
+    <select id="queryPage" resultType="com.wdd.studentmanager.api.score.vo.ScoreVO">
+        SELECT <include refid="ScoreColumns"/>
+        <include refid="ScoreFromWhere"/>
+        ORDER BY sc.id DESC
+        LIMIT #{offset}, #{size}
+    </select>
+
+    <select id="queryCount" resultType="long">
+        SELECT COUNT(*)
+        <include refid="ScoreFromWhere"/>
+    </select>
+
+    <select id="findById" resultType="com.wdd.studentmanager.api.score.vo.ScoreVO">
+        SELECT <include refid="ScoreColumns"/>
+        FROM s_score sc
+        INNER JOIN s_student st ON sc.student_id = st.id
+        INNER JOIN s_course c ON sc.course_id = c.id
+        WHERE sc.id = #{id}
+    </select>
+
+    <select id="countStudentById" resultType="int">
+        SELECT COUNT(*) FROM s_student WHERE id = #{id}
+    </select>
+
+    <select id="countCourseById" resultType="int">
+        SELECT COUNT(*) FROM s_course WHERE id = #{id}
+    </select>
+
+    <select id="countByStudentAndCourse" resultType="int">
+        SELECT COUNT(*)
+        FROM s_score
+        WHERE student_id = #{studentId}
+          AND course_id = #{courseId}
+        <if test="excludeId != null"> AND id != #{excludeId} </if>
+    </select>
+
+    <select id="countSelectedCourse" resultType="int">
+        SELECT COUNT(*)
+        FROM s_selected_course
+        WHERE student_id = #{studentId}
+          AND course_id = #{courseId}
+    </select>
+
+    <insert id="insertSelectedCourse">
+        INSERT INTO s_selected_course(student_id, course_id)
+        VALUES (#{studentId}, #{courseId})
+    </insert>
+
+    <delete id="deleteSelectedCourse">
+        DELETE FROM s_selected_course
+        WHERE student_id = #{studentId} AND course_id = #{courseId}
+    </delete>
+
+    <update id="refreshCourseSelectedNum">
+        UPDATE s_course
+        SET selected_num = (
+            SELECT COUNT(*) FROM s_selected_course WHERE course_id = #{courseId}
+        )
+        WHERE id = #{courseId}
+    </update>
+
+    <insert id="insertScore" parameterType="com.wdd.studentmanager.domain.Score"
+            useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO s_score(course_id, student_id, score, remark)
+        VALUES (#{courseId}, #{studentId}, #{score}, #{remark})
+    </insert>
+
+    <update id="updateScore" parameterType="com.wdd.studentmanager.domain.Score">
+        UPDATE s_score
+        SET course_id = #{courseId},
+            student_id = #{studentId},
+            score = #{score},
+            remark = #{remark}
+        WHERE id = #{id}
+    </update>
+
+    <delete id="deleteScore">
+        DELETE FROM s_score WHERE id = #{id}
+    </delete>
+
+</mapper>

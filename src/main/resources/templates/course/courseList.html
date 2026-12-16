@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/shell :: head('课程管理')}"></head>
+<body class="app-body">
+
+<div class="app-shell">
+    <aside th:replace="~{fragments/shell :: sidebar('course')}"></aside>
+
+    <div class="app-main">
+        <header th:replace="~{fragments/shell :: topbar('课程管理','课程设置、授课教师与选课容量')}"></header>
+
+        <main class="page" id="coursePage"
+              th:with="ut=${session != null ? session.usertype : ''},
+                       canManage=${ut == '1' or ut == '3'}"
+              th:attr="data-usertype=${ut},
+                       data-course-list=@{/course/getCourseList},
+                       data-course-add=@{/course/addCourse},
+                       data-course-edit=@{/course/editCourse},
+                       data-course-delete=@{/course/deleteCourse},
+                       data-teacher-list=@{/teacher/getTeacherList}">
+
+            <style>
+                #coursePage .course-filter { width: 180px; }
+                #coursePage .course-progress { display: flex; align-items: center; gap: 8px; min-width: 132px; }
+                #coursePage .course-progress .progress { flex: 1 1 auto; }
+                #coursePage .course-progress .num { flex: 0 0 auto; font-size: 12px; color: var(--muted); }
+                #coursePage .course-name,
+                #coursePage .course-info { display: inline-block; max-width: 220px; vertical-align: middle; }
+                #coursePage .course-info { max-width: 240px; color: var(--muted); }
+            </style>
+
+            <div class="table-card">
+                <div class="toolbar">
+                    <div class="toolbar-group">
+                        <label class="search-box">
+                            <span class="search-icon" aria-hidden="true">
+                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                     stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                    <circle cx="11" cy="11" r="6.4"/>
+                                    <path d="m16.2 16.2 4.3 4.3"/>
+                                </svg>
+                            </span>
+                            <input class="input" id="courseNameInput" type="search"
+                                   placeholder="搜索课程名称" aria-label="搜索课程名称" autocomplete="off" />
+                        </label>
+
+                        <select class="select course-filter" id="teacherFilter" aria-label="按授课教师筛选">
+                            <option value="0">全部教师</option>
+                        </select>
+
+                        <button class="btn" type="button" id="searchBtn">搜索</button>
+                        <button class="btn btn-ghost" type="button" id="refreshBtn">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                 stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M20 12a8 8 0 1 1-2.4-5.7"/>
+                                <path d="M20 4v5h-5"/>
+                            </svg>
+                            刷新
+                        </button>
+                    </div>
+
+                    <span class="spacer"></span>
+
+                    <div class="toolbar-group" th:if="${canManage}">
+                        <button class="btn btn-primary" type="button" id="addCourse">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                 stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M12 5v14M5 12h14"/>
+                            </svg>
+                            新增课程
+                        </button>
+                        <button class="btn" type="button" id="deleteCourse">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                 stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M4 7h16"/>
+                                <path d="M9.5 7V4.8h5V7"/>
+                                <path d="M6.2 7l.9 13h9.8l.9-13"/>
+                            </svg>
+                            批量删除
+                        </button>
+                    </div>
+                </div>
+
+                <div class="table-scroll">
+                    <table class="data-table">
+                        <thead>
+                        <tr>
+                            <th class="col-check" th:if="${canManage}">
+                                <input type="checkbox" id="checkAll" aria-label="全选课程" />
+                            </th>
+                            <th>课程名称</th>
+                            <th>授课教师</th>
+                            <th>上课时间</th>
+                            <th>选课进度</th>
+                            <th>课程介绍</th>
+                            <th class="cell-actions" th:if="${canManage}">操作</th>
+                        </tr>
+                        </thead>
+                        <tbody id="courseBody"></tbody>
+                    </table>
+                </div>
+
+                <div class="pager" id="coursePager"></div>
+            </div>
+        </main>
+    </div>
+</div>
+
+<div th:replace="~{fragments/shell :: toastRoot}"></div>
+
+<script>
+    (function () {
+        'use strict';
+
+        var page = document.getElementById('coursePage');
+        if (!page || !window.App) return;
+
+        var data = page.dataset;
+        var endpoints = {
+            list: data.courseList,
+            add: data.courseAdd,
+            edit: data.courseEdit,
+            remove: data.courseDelete,
+            teachers: data.teacherList
+        };
+        var canManage = data.usertype === '1' || data.usertype === '3';
+        var colCount = canManage ? 7 : 5;
+
+        var tbody = document.getElementById('courseBody');
+        var pagerEl = document.getElementById('coursePager');
+        var nameInput = document.getElementById('courseNameInput');
+        var teacherFilter = document.getElementById('teacherFilter');
+        var checkAll = document.getElementById('checkAll');
+
+        var state = { page: 1, rows: 10, total: 0, name: '', teacherid: '0' };
+        var rows = [];
+        var teachers = [];
+        var teacherMap = {};
+
+        function teacherName(id) {
+            var key = String(id);
+            return teacherMap[key] || '未分配';
+        }
+
+        function renderRows() {
+            if (!rows.length) {
+                var filtered = state.name || state.teacherid !== '0';
+                tbody.innerHTML = '<tr class="is-empty"><td colspan="' + colCount + '">' +
+                    '<div class="empty-state">' +
+                        '<span class="empty-state-icon">' + App.icon('course', 22) + '</span>' +
+                        '<p class="empty-state-title">' + (filtered ? '没有符合条件的课程' : '暂无课程数据') + '</p>' +
+                        '<p class="empty-state-desc">' +
+                            (canManage ? '点击工具栏中的「新增课程」创建课程。' : '课程信息将在教务排课后显示。') +
+                        '</p>' +
+                    '</div>' +
+                '</td></tr>';
+                return;
+            }
+
+            var html = '';
+            rows.forEach(function (row) {
+                var id = row.id;
+                var selected = Math.max(0, Number(row.selectedNum) || 0);
+                var max = Math.max(0, Number(row.maxNum) || 0);
+                var percent = max > 0 ? Math.round(selected / max * 100) : 0;
+                percent = Math.max(0, Math.min(100, percent));
+                var barClass = percent >= 100 ? 'progress-bar is-danger' : (percent >= 80 ? 'progress-bar is-warning' : 'progress-bar');
+
+                var name = App.escapeHtml(row.name || '未命名课程');
+                var teacher = App.escapeHtml(teacherName(row.teacherId));
+                var courseDate = App.escapeHtml(row.courseDate || '未排课');
+                var info = App.escapeHtml(row.info || '—');
+
+                html += '<tr data-id="' + App.escapeHtml(id) + '">';
+                if (canManage) {
+                    html += '<td class="col-check"><input type="checkbox" class="row-check" value="' +
+                        App.escapeHtml(id) + '" aria-label="选择课程" /></td>';
+                }
+                html += '<td class="cell-strong"><span class="course-name truncate" title="' + name + '">' + name + '</span></td>';
+                html += '<td>' + teacher + '</td>';
+                html += '<td class="nowrap">' + courseDate + '</td>';
+                html += '<td><div class="course-progress">' +
+                    '<div class="progress"><div class="' + barClass + '" style="width:' + percent + '%"></div></div>' +
+                    '<span class="num">' + selected + ' / ' + max + '</span>' +
+                    '</div></td>';
+                html += '<td><span class="course-info truncate" title="' + info + '">' + info + '</span></td>';
+                if (canManage) {
+                    html += '<td class="cell-actions"><div class="row-actions">' +
+                        '<button class="btn" type="button" data-edit="' + App.escapeHtml(id) + '">' +
+                            App.icon('edit', 14) + '编辑' +
+                        '</button>' +
+                        '</div></td>';
+                }
+                html += '</tr>';
+            });
+            tbody.innerHTML = html;
+            bindRowCheckboxes();
+        }
+
+        function bindRowCheckboxes() {
+            tbody.querySelectorAll('.row-check').forEach(function (checkbox) {
+                checkbox.addEventListener('change', function () {
+                    var tr = checkbox.closest('tr');
+                    if (tr) tr.classList.toggle('is-selected', checkbox.checked);
+                    syncCheckAll();
+                });
+            });
+            syncCheckAll();
+        }
+
+        function syncCheckAll() {
+            if (!checkAll) return;
+            var all = tbody.querySelectorAll('.row-check');
+            var checked = tbody.querySelectorAll('.row-check:checked');
+            checkAll.checked = all.length > 0 && checked.length === all.length;
+            checkAll.indeterminate = checked.length > 0 && checked.length < all.length;
+        }
+
+        function renderPager() {
+            var meta = App.pagination(pagerEl, {
+                page: state.page,
+                rows: state.rows,
+                total: state.total,
+                onChange: function (next) {
+                    state.page = next.page;
+                    state.rows = next.rows;
+                    load();
+                }
+            });
+            if (meta && meta.page !== state.page) state.page = meta.page;
+        }
+
+        function load() {
+            if (checkAll) {
+                checkAll.checked = false;
+                checkAll.indeterminate = false;
+            }
+            tbody.innerHTML = App.skeletonRows(colCount, 5);
+            App.request(endpoints.list, {
+                method: 'POST',
+                data: {
+                    page: state.page,
+                    rows: state.rows,
+                    name: state.name,
+                    teacherid: state.teacherid
+                }
+            }).then(function (res) {
+                rows = res && Array.isArray(res.rows) ? res.rows : [];
+                state.total = res && res.total !== undefined ? Number(res.total) : rows.length;
+                renderRows();
+                renderPager();
+            }).catch(function (error) {
+                rows = [];
+                tbody.innerHTML = '<tr class="is-empty"><td colspan="' + colCount + '">' +
+                    '<div class="empty-state">' +
+                        '<span class="empty-state-icon">' + App.icon('alert', 22) + '</span>' +
+                        '<p class="empty-state-title">课程数据加载失败</p>' +
+                        '<p class="empty-state-desc">' + App.escapeHtml(error.message || '请稍后重试') + '</p>' +
+                    '</div>' +
+                '</td></tr>';
+                state.total = 0;
+                renderPager();
+                App.toast(error.message || '课程数据加载失败', 'error');
+            });
+        }
+
+        function fillTeacherFilter() {
+            var html = '<option value="0">全部教师</option>';
+            teachers.forEach(function (teacher) {
+                html += '<option value="' + App.escapeHtml(teacher.id) + '">' +
+                    App.escapeHtml(teacher.username) + '</option>';
+            });
+            teacherFilter.innerHTML = html;
+            teacherFilter.value = state.teacherid;
+        }
+
+        function loadTeachers() {
+            return App.request(endpoints.teachers + '?from=combox', { method: 'POST' })
+                .then(function (res) {
+                    teachers = Array.isArray(res) ? res : [];
+                    teacherMap = {};
+                    teachers.forEach(function (teacher) {
+                        teacherMap[String(teacher.id)] = teacher.username;
+                    });
+                    fillTeacherFilter();
+                })
+                .catch(function () {
+                    teachers = [];
+                    teacherMap = {};
+                    fillTeacherFilter();
+                });
+        }
+
+        function teacherOptions(selected) {
+            var html = '<option value="">请选择授课教师</option>';
+            teachers.forEach(function (teacher) {
+                html += '<option value="' + App.escapeHtml(teacher.id) + '"' +
+                    (String(teacher.id) === String(selected) ? ' selected' : '') + '>' +
+                    App.escapeHtml(teacher.username) + '</option>';
+            });
+            return html;
+        }
+
+        function editorBody(row) {
+            var name = row ? (row.name || '') : '';
+            var courseDate = row ? (row.courseDate || '') : '';
+            var maxNum = row ? (row.maxNum || 50) : 50;
+            var info = row ? (row.info || '') : '';
+            var teacherId = row ? row.teacherId : '';
+
+            return '<div class="form-grid">' +
+                '<div class="field span-full">' +
+                    '<label class="field-label" for="editorName">课程名称 <span class="req">*</span></label>' +
+                    '<input class="input" id="editorName" name="name" maxlength="60" autocomplete="off" ' +
+                        'placeholder="如：数据结构" value="' + App.escapeHtml(name) + '" />' +
+                '</div>' +
+                '<div class="field">' +
+                    '<label class="field-label" for="editorTeacher">授课教师 <span class="req">*</span></label>' +
+                    '<select class="select" id="editorTeacher" name="teacherId">' + teacherOptions(teacherId) + '</select>' +
+                '</div>' +
+                '<div class="field">' +
+                    '<label class="field-label" for="editorDate">上课时间</label>' +
+                    '<input class="input" id="editorDate" name="courseDate" maxlength="60" autocomplete="off" ' +
+                        'placeholder="如：周一 1-2 节" value="' + App.escapeHtml(courseDate) + '" />' +
+                '</div>' +
+                '<div class="field span-full">' +
+                    '<label class="field-label" for="editorMax">最大人数</label>' +
+                    '<input class="input" id="editorMax" name="maxNum" type="number" min="1" step="1" ' +
+                        'value="' + App.escapeHtml(maxNum) + '" />' +
+                    '<span class="field-hint">默认为 50 人，选课人数达到上限后不再接受选课。</span>' +
+                '</div>' +
+                '<div class="field span-full">' +
+                    '<label class="field-label" for="editorInfo">课程介绍</label>' +
+                    '<textarea class="textarea" id="editorInfo" name="info" maxlength="300" ' +
+                        'placeholder="简要介绍课程内容与考核方式">' + App.escapeHtml(info) + '</textarea>' +
+                '</div>' +
+            '</div>';
+        }
+
+        function markError(field) {
+            var wrap = field.closest('.field');
+            if (!wrap) return;
+            wrap.classList.add('has-error');
+            field.focus();
+        }
+
+        function openEditor(row) {
+            var isEdit = !!row;
+            var layer = App.drawer({
+                title: isEdit ? '编辑课程' : '新增课程',
+                subtitle: isEdit ? '修改课程信息与选课容量' : '填写课程信息，创建后可继续调整选课容量',
+                width: 520,
+                body: editorBody(row),
+                footer: '<button class="btn btn-ghost" type="button" data-act="cancel">取消</button>' +
+                    '<button class="btn btn-primary" type="button" data-act="save">' +
+                    (isEdit ? '保存修改' : '创建课程') + '</button>'
+            });
+
+            var panel = layer.panel;
+            panel.querySelectorAll('.input, .select, .textarea').forEach(function (field) {
+                field.addEventListener('input', function () {
+                    var wrap = field.closest('.field');
+                    if (wrap) wrap.classList.remove('has-error');
+                });
+                field.addEventListener('change', function () {
+                    var wrap = field.closest('.field');
+                    if (wrap) wrap.classList.remove('has-error');
+                });
+            });
+
+            panel.querySelector('[data-act="cancel"]').addEventListener('click', layer.close);
+            panel.querySelector('[data-act="save"]').addEventListener('click', function () {
+                save(layer, row);
+            });
+        }
+
+        function save(layer, row) {
+            var panel = layer.panel;
+            var nameField = panel.querySelector('#editorName');
+            var teacherField = panel.querySelector('#editorTeacher');
+            var dateField = panel.querySelector('#editorDate');
+            var maxField = panel.querySelector('#editorMax');
+            var infoField = panel.querySelector('#editorInfo');
+
+            panel.querySelectorAll('.field.has-error').forEach(function (field) {
+                field.classList.remove('has-error');
+            });
+
+            var name = nameField.value.trim();
+            var teacherId = teacherField.value;
+            var courseDate = dateField.value.trim();
+            var maxNum = maxField.value === '' ? 50 : parseInt(maxField.value, 10);
+            var info = infoField.value.trim();
+
+            if (!name) {
+                App.toast('请填写课程名称', 'error');
+                markError(nameField);
+                return;
+            }
+            if (!teacherId) {
+                App.toast('请选择授课教师', 'error');
+                markError(teacherField);
+                return;
+            }
+            if (!isFinite(maxNum) || maxNum < 1) {
+                App.toast('最大人数不能小于 1', 'error');
+                markError(maxField);
+                return;
+            }
+
+            var payload = {
+                name: name,
+                teacherId: teacherId,
+                courseDate: courseDate,
+                maxNum: maxNum,
+                info: info
+            };
+            if (row) payload.id = row.id;
+
+            var saveBtn = panel.querySelector('[data-act="save"]');
+            saveBtn.classList.add('is-disabled');
+
+            App.request(row ? endpoints.edit : endpoints.add, {
+                method: 'POST',
+                data: payload
+            }).then(function (res) {
+                if (res && res.success) {
+                    layer.close();
+                    App.toast(res.message || (row ? '修改成功' : '添加成功'), 'success');
+                    if (!row) state.page = 1;
+                    load();
+                } else {
+                    saveBtn.classList.remove('is-disabled');
+                    App.toast((res && res.message) || '保存失败', 'error');
+                }
+            }).catch(function (error) {
+                saveBtn.classList.remove('is-disabled');
+                App.toast(error.message || '保存失败', 'error');
+            });
+        }
+
+        function selectedIds() {
+            return Array.prototype.map.call(tbody.querySelectorAll('.row-check:checked'), function (checkbox) {
+                return checkbox.value;
+            });
+        }
+
+        function deleteSelected() {
+            var ids = selectedIds();
+            if (!ids.length) {
+                App.toast('请先选择要删除的课程', 'error');
+                return;
+            }
+            App.confirm({
+                title: '删除课程',
+                message: '将删除与所选课程相关的所有数据，确认继续？',
+                confirmText: '删除',
+                danger: true
+            }).then(function (confirmed) {
+                if (!confirmed) return;
+                var payload = {};
+                ids.forEach(function (id, index) {
+                    payload['ids[' + index + ']'] = id;
+                });
+                App.request(endpoints.remove, { method: 'POST', data: payload })
+                    .then(function (res) {
+                        if (res && res.success) {
+                            App.toast(res.message || '删除成功', 'success');
+                            if (rows.length === ids.length && state.page > 1) state.page -= 1;
+                            load();
+                        } else {
+                            App.toast((res && res.message) || '删除失败', 'error');
+                        }
+                    })
+                    .catch(function (error) {
+                        App.toast(error.message || '删除失败', 'error');
+                    });
+            });
+        }
+
+        var searchNow = function () {
+            state.name = nameInput.value.trim();
+            state.page = 1;
+            load();
+        };
+
+        nameInput.addEventListener('input', App.debounce(searchNow, 300));
+        nameInput.addEventListener('keydown', function (event) {
+            if (event.key === 'Enter') {
+                event.preventDefault();
+                searchNow();
+            }
+        });
+        document.getElementById('searchBtn').addEventListener('click', searchNow);
+        document.getElementById('refreshBtn').addEventListener('click', function () {
+            load();
+            App.toast('课程数据已刷新', 'info');
+        });
+
+        teacherFilter.addEventListener('change', function () {
+            state.teacherid = teacherFilter.value || '0';
+            state.page = 1;
+            load();
+        });
+
+        App.bindGlobalSearch(function (value) {
+            state.name = (value || '').trim();
+            state.page = 1;
+            nameInput.value = state.name;
+            load();
+        });
+
+        tbody.addEventListener('click', function (event) {
+            var button = event.target.closest('[data-edit]');
+            if (!button) return;
+            var id = button.getAttribute('data-edit');
+            var row = rows.filter(function (item) { return String(item.id) === String(id); })[0];
+            if (row) openEditor(row);
+        });
+
+        if (checkAll) {
+            checkAll.addEventListener('change', function () {
+                tbody.querySelectorAll('.row-check').forEach(function (checkbox) {
+                    checkbox.checked = checkAll.checked;
+                    var tr = checkbox.closest('tr');
+                    if (tr) tr.classList.toggle('is-selected', checkbox.checked);
+                });
+                syncCheckAll();
+            });
+        }
+
+        if (canManage) {
+            document.getElementById('addCourse').addEventListener('click', function () {
+                openEditor(null);
+            });
+            document.getElementById('deleteCourse').addEventListener('click', deleteSelected);
+        }
+
+        loadTeachers().then(load);
+    })();
+</script>
+
+</body>
+</html>

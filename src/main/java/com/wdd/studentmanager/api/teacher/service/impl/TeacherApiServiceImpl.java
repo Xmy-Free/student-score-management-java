@@ -1,0 +1,109 @@
+package com.wdd.studentmanager.api.teacher.service.impl;
+
+import com.wdd.studentmanager.api.teacher.dto.TeacherCreateRequest;
+import com.wdd.studentmanager.api.teacher.dto.TeacherUpdateRequest;
+import com.wdd.studentmanager.api.teacher.service.TeacherApiService;
+import com.wdd.studentmanager.api.teacher.vo.TeacherVO;
+import com.wdd.studentmanager.common.BusinessException;
+import com.wdd.studentmanager.common.ErrorCode;
+import com.wdd.studentmanager.common.PageResult;
+import com.wdd.studentmanager.domain.Teacher;
+import com.wdd.studentmanager.mapper.TeacherApiMapper;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.List;
+
+/**
+ * 教师 REST 接口服务实现。
+ */
+@Service
+public class TeacherApiServiceImpl implements TeacherApiService {
+
+    private final TeacherApiMapper teacherApiMapper;
+
+    public TeacherApiServiceImpl(TeacherApiMapper teacherApiMapper) {
+        this.teacherApiMapper = teacherApiMapper;
+    }
+
+    @Override
+    public PageResult<TeacherVO> page(int page, int size, String name, Integer clazzId) {
+        int safePage = page < 1 ? 1 : page;
+        int safeSize = size < 1 ? 10 : Math.min(size, 100);
+        String keyword = name == null ? null : name.trim();
+        long total = teacherApiMapper.countPage(keyword, clazzId);
+        List<TeacherVO> records = teacherApiMapper.queryPage(keyword, clazzId, (safePage - 1) * safeSize, safeSize);
+        return new PageResult<>(records, total, safePage, safeSize);
+    }
+
+    @Override
+    public TeacherVO detail(int id) {
+        TeacherVO teacher = teacherApiMapper.findVOById(id);
+        if (teacher == null) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "教师不存在");
+        }
+        return teacher;
+    }
+
+    @Override
+    public TeacherVO create(TeacherCreateRequest request) {
+        if (teacherApiMapper.countClazzById(request.getClazzId()) == 0) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "所属班级不存在");
+        }
+        String sn = "T" + System.currentTimeMillis();
+        if (teacherApiMapper.countBySn(sn) > 0) {
+            throw new BusinessException(ErrorCode.CONFLICT, "工号已存在，请重试");
+        }
+        Teacher teacher = new Teacher();
+        teacher.setSn(sn);
+        teacher.setUsername(request.getUsername());
+        teacher.setPassword(request.getPassword());
+        teacher.setClazzId(request.getClazzId());
+        teacher.setSex(request.getSex());
+        teacher.setMobile(request.getMobile());
+        teacher.setQq(request.getQq());
+        teacher.setPhoto(request.getPhoto());
+        teacherApiMapper.insertTeacher(teacher);
+        return teacherApiMapper.findVOById(teacher.getId());
+    }
+
+    @Override
+    public TeacherVO update(int id, TeacherUpdateRequest request) {
+        if (teacherApiMapper.findVOById(id) == null) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "教师不存在");
+        }
+        if (teacherApiMapper.countClazzById(request.getClazzId()) == 0) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "所属班级不存在");
+        }
+        Teacher teacher = new Teacher();
+        teacher.setId(id);
+        teacher.setUsername(request.getUsername());
+        if (request.getPassword() != null && !request.getPassword().isBlank()) {
+            teacher.setPassword(request.getPassword());
+        }
+        teacher.setClazzId(request.getClazzId());
+        teacher.setSex(request.getSex());
+        teacher.setMobile(request.getMobile());
+        teacher.setQq(request.getQq());
+        teacher.setPhoto(request.getPhoto());
+        teacherApiMapper.updateTeacher(teacher);
+        return teacherApiMapper.findVOById(id);
+    }
+
+    @Override
+    @Transactional
+    public void delete(int id, boolean force) {
+        if (teacherApiMapper.findVOById(id) == null) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "教师不存在");
+        }
+        if (teacherApiMapper.countCourseByTeacherId(id) > 0) {
+            if (!force) {
+                throw new BusinessException(ErrorCode.CONFLICT, "该教师存在授课课程，请先转移或使用 force=true");
+            }
+            teacherApiMapper.deleteScoresByTeacherId(id);
+            teacherApiMapper.deleteSelectedCourseByTeacherId(id);
+            teacherApiMapper.deleteCoursesByTeacherId(id);
+        }
+        teacherApiMapper.deleteTeacherById(id);
+    }
+}

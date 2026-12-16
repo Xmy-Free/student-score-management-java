@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/shell :: head('个人中心')}"></head>
+<body class="app-body">
+
+<div class="app-shell">
+    <aside th:replace="~{fragments/shell :: sidebar('personal')}"></aside>
+
+    <div class="app-main">
+        <header th:replace="~{fragments/shell :: topbar('个人中心','账户信息与安全设置')}"></header>
+
+        <main class="page" id="personalPage"
+              th:with="ut=${session != null ? session.usertype : ''},
+                       admin=${session != null ? session.admin : null},
+                       student=${session != null ? session.student : null},
+                       teacher=${session != null ? session.teacher : null},
+                       isStudent=${ut == '2'},
+                       isTeacher=${ut == '3'},
+                       roleLabel=${ut == '1' ? '管理员' : (ut == '2' ? '学生' : (ut == '3' ? '教师' : '访客'))},
+                       uname=${ut == '1' ? (admin?.username ?: '') : (ut == '2' ? (student?.username ?: '') : (ut == '3' ? (teacher?.username ?: '') : ''))},
+                       snText=${ut == '2' ? (student?.sn ?: '') : (ut == '3' ? (teacher?.sn ?: '') : '')},
+                       sexText=${ut == '2' ? (student?.sex ?: '') : (ut == '3' ? (teacher?.sex ?: '') : '')},
+                       phoneText=${ut == '2' ? (student?.mobile ?: '') : (ut == '3' ? (teacher?.mobile ?: '') : '')},
+                       qqText=${ut == '2' ? (student?.qq ?: '') : (ut == '3' ? (teacher?.qq ?: '') : '')},
+                       clazzId=${ut == '2' ? (student?.clazzId ?: 0) : (ut == '3' ? (teacher?.clazzId ?: 0) : 0)}"
+              th:attr="data-usertype=${ut},
+                       data-clazz-list=@{/clazz/getClazzList},
+                       data-password-api=@{/system/editPassword},
+                       data-logout=@{/system/logout}">
+
+            <style>
+                #personalPage .profile-wrap { max-width: 880px; margin: 0 auto; }
+                #personalPage .profile-grid {
+                    display: grid;
+                    grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+                    gap: var(--s-6);
+                }
+                #personalPage .profile-identity { display: flex; align-items: center; gap: var(--s-4); }
+                #personalPage .profile-avatar { width: 64px; height: 64px; font-size: 24px; }
+                #personalPage .profile-fields { margin-top: var(--s-5); }
+                #personalPage .profile-fields .stat-row > span:first-child { flex: 0 0 86px; }
+                #personalPage .profile-fields .stat-row > span:last-child { text-align: right; word-break: break-word; }
+                #personalPage .security {
+                    display: flex;
+                    flex-direction: column;
+                    align-items: flex-start;
+                    gap: var(--s-2);
+                    padding: var(--s-5);
+                    border: 1px solid var(--line);
+                    border-radius: 12px;
+                    background: #FCFCFD;
+                    height: 100%;
+                }
+                #personalPage .security-icon {
+                    width: 40px;
+                    height: 40px;
+                    display: grid;
+                    place-items: center;
+                    border-radius: 12px;
+                    background: var(--accent-soft);
+                    color: var(--accent);
+                    margin-bottom: var(--s-1);
+                }
+                #personalPage .security .btn { margin-top: auto; }
+                @media (max-width: 900px) {
+                    #personalPage .profile-grid { grid-template-columns: minmax(0, 1fr); }
+                }
+            </style>
+
+            <div class="profile-wrap">
+                <div class="page-head">
+                    <div>
+                        <h1 class="page-title">个人中心</h1>
+                        <p class="page-subtitle">查看账户资料，并在此修改登录密码。</p>
+                    </div>
+                </div>
+
+                <section class="panel">
+                    <div class="panel-body">
+                        <div class="profile-grid">
+                            <div>
+                                <div class="profile-identity">
+                                    <span class="avatar profile-avatar"
+                                          th:text="${#strings.isEmpty(uname) ? '访' : #strings.substring(uname,0,1)}">管</span>
+                                    <div>
+                                        <h2 class="page-title"
+                                            th:text="${#strings.isEmpty(uname) ? '未登录' : uname}">用户名</h2>
+                                        <div class="cluster mt-2">
+                                            <span class="badge badge-accent" th:text="${roleLabel}">角色</span>
+                                            <span class="text-sm text-muted"
+                                                  th:if="${(isStudent or isTeacher) and !#strings.isEmpty(snText)}"
+                                                  th:text="'学号/工号 ' + snText">学号</span>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="profile-fields">
+                                    <div class="stat-row">
+                                        <span>用户名</span>
+                                        <span th:text="${#strings.isEmpty(uname) ? '未填写' : uname}">未填写</span>
+                                    </div>
+                                    <div class="stat-row">
+                                        <span>角色</span>
+                                        <span th:text="${roleLabel}">访客</span>
+                                    </div>
+                                    <div class="stat-row" th:if="${isStudent or isTeacher}">
+                                        <span>学号/工号</span>
+                                        <span th:text="${#strings.isEmpty(snText) ? '未填写' : snText}">未填写</span>
+                                    </div>
+                                    <div class="stat-row" th:if="${isStudent or isTeacher}">
+                                        <span>性别</span>
+                                        <span th:text="${#strings.isEmpty(sexText) ? '未填写' : sexText}">未填写</span>
+                                    </div>
+                                    <div class="stat-row" th:if="${isStudent or isTeacher}">
+                                        <span>电话</span>
+                                        <span th:text="${#strings.isEmpty(phoneText) ? '未填写' : phoneText}">未填写</span>
+                                    </div>
+                                    <div class="stat-row" th:if="${isStudent or isTeacher}">
+                                        <span>QQ</span>
+                                        <span th:text="${#strings.isEmpty(qqText) ? '未填写' : qqText}">未填写</span>
+                                    </div>
+                                    <div class="stat-row" th:if="${isStudent or isTeacher}">
+                                        <span>所属班级</span>
+                                        <span id="clazzValue"
+                                              th:attr="data-clazz-id=${clazzId}"
+                                              th:text="${clazzId != null and clazzId > 0 ? '加载中…' : '未填写'}">未填写</span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <aside class="security">
+                                <span class="security-icon" aria-hidden="true">
+                                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                         stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                                        <path d="M12 3.2 20 6v6c0 4.3-3.3 7.4-8 9.2-4.7-1.8-8-4.9-8-9.2V6Z"/>
+                                        <path d="m9 12.2 2.2 2.2L15.4 10"/>
+                                    </svg>
+                                </span>
+                                <h3 class="panel-title">账户安全</h3>
+                                <p class="text-sm text-muted">
+                                    定期更换密码可以降低账户被盗用的风险。修改密码后需要重新登录。
+                                </p>
+                                <button class="btn btn-primary btn-block" type="button" id="openPassword">
+                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                         stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                        <rect x="4.5" y="10.5" width="15" height="10" rx="2"/>
+                                        <path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/>
+                                    </svg>
+                                    修改密码
+                                </button>
+                            </aside>
+                        </div>
+                    </div>
+                </section>
+            </div>
+        </main>
+    </div>
+</div>
+
+<div th:replace="~{fragments/shell :: toastRoot}"></div>
+
+<script>
+    (function () {
+        'use strict';
+
+        var page = document.getElementById('personalPage');
+        if (!page || !window.App) return;
+
+        var data = page.dataset;
+
+        function fieldHtml(id, label, name, autocomplete, placeholder) {
+            return '<div class="field">' +
+                '<label class="field-label" for="' + id + '">' + label + ' <span class="req">*</span></label>' +
+                '<input class="input" id="' + id + '" name="' + name + '" type="password" ' +
+                    'autocomplete="' + autocomplete + '" placeholder="' + placeholder + '" />' +
+            '</div>';
+        }
+
+        function markError(field) {
+            var wrap = field.closest('.field');
+            if (!wrap) return;
+            wrap.classList.add('has-error');
+            field.focus();
+        }
+
+        function openPasswordModal() {
+            var layer = App.modal({
+                title: '修改密码',
+                subtitle: '为保障账户安全，修改成功后需要重新登录',
+                width: 440,
+                body: '<form class="stack" id="passwordForm" novalidate>' +
+                    fieldHtml('oldPassword', '原密码', 'password', 'current-password', '请输入当前密码') +
+                    fieldHtml('newPassword', '新密码', 'newpassword', 'new-password', '至少 6 位字符') +
+                    fieldHtml('confirmPassword', '确认新密码', 'confirm', 'new-password', '请再次输入新密码') +
+                '</form>',
+                footer: '<button class="btn btn-ghost" type="button" data-act="cancel">取消</button>' +
+                    '<button class="btn btn-primary" type="button" data-act="save">确认修改</button>'
+            });
+
+            var panel = layer.panel;
+            var oldField = panel.querySelector('#oldPassword');
+            var newField = panel.querySelector('#newPassword');
+            var confirmField = panel.querySelector('#confirmPassword');
+
+            panel.querySelectorAll('.input').forEach(function (field) {
+                field.addEventListener('input', function () {
+                    var wrap = field.closest('.field');
+                    if (wrap) wrap.classList.remove('has-error');
+                });
+            });
+
+            panel.querySelector('[data-act="cancel"]').addEventListener('click', layer.close);
+            panel.querySelector('[data-act="save"]').addEventListener('click', function () {
+                panel.querySelectorAll('.field.has-error').forEach(function (field) {
+                    field.classList.remove('has-error');
+                });
+
+                var oldPassword = oldField.value;
+                var newPassword = newField.value;
+                var confirmPassword = confirmField.value;
+
+                if (!oldPassword) {
+                    App.toast('请输入原密码', 'error');
+                    markError(oldField);
+                    return;
+                }
+                if (!newPassword || newPassword.length < 6) {
+                    App.toast('新密码至少需要 6 位字符', 'error');
+                    markError(newField);
+                    return;
+                }
+                if (newPassword !== confirmPassword) {
+                    App.toast('两次输入的新密码不一致', 'error');
+                    markError(confirmField);
+                    return;
+                }
+
+                var saveBtn = panel.querySelector('[data-act="save"]');
+                saveBtn.classList.add('is-disabled');
+
+                App.request(data.passwordApi, {
+                    method: 'POST',
+                    data: { password: oldPassword, newpassword: newPassword }
+                }).then(function (res) {
+                    if (res && res.success) {
+                        layer.close();
+                        App.toast('密码修改成功，请重新登录', 'success');
+                        setTimeout(function () {
+                            window.location.href = data.logout;
+                        }, 1000);
+                    } else {
+                        saveBtn.classList.remove('is-disabled');
+                        App.toast((res && res.message) || '密码修改失败', 'error');
+                    }
+                }).catch(function (error) {
+                    saveBtn.classList.remove('is-disabled');
+                    App.toast(error.message || '密码修改失败', 'error');
+                });
+            });
+        }
+
+        var passwordBtn = document.getElementById('openPassword');
+        if (passwordBtn) passwordBtn.addEventListener('click', openPasswordModal);
+
+        var clazzEl = document.getElementById('clazzValue');
+        if (clazzEl) {
+            var clazzId = clazzEl.getAttribute('data-clazz-id');
+            if (clazzId && clazzId !== '0') {
+                App.request(data.clazzList + '?from=combox', { method: 'POST' })
+                    .then(function (list) {
+                        var items = Array.isArray(list) ? list : [];
+                        var hit = items.filter(function (item) {
+                            return String(item.id) === String(clazzId);
+                        })[0];
+                        clazzEl.textContent = hit ? hit.name : '未填写';
+                    })
+                    .catch(function () {
+                        clazzEl.textContent = '未填写';
+                    });
+            }
+        }
+    })();
+</script>
+
+</body>
+</html>

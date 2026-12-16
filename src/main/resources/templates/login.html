@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="utf-8" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="renderer" content="webkit" />
+    <title>登录 · 学生成绩管理系统</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}" />
+    <link rel="stylesheet" th:href="@{/css/login.css}" />
+    <script th:src="@{/js/app.js}"></script>
+</head>
+<body class="auth-page"
+      th:attr="data-login-url=@{/system/login},data-index-url=@{/system/index},data-captcha-url=@{/system/checkCode}">
+
+<!-- ==========================================================================
+     左侧品牌视觉区
+     ========================================================================== -->
+<section class="auth-visual">
+    <div class="auth-brand">
+        <span class="brand-mark" aria-hidden="true">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                 stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M22 9.6 12 4.5 2 9.6l10 5.1 10-5.1Z" />
+                <path d="M6 11.8v4.6c0 1.7 2.7 3 6 3s6-1.3 6-3v-4.6" />
+            </svg>
+        </span>
+        <span>StudentManager</span>
+        <span class="brand-divider" aria-hidden="true"></span>
+        <span class="brand-sub">教务数据平台</span>
+    </div>
+
+    <div class="auth-visual-body">
+        <span class="auth-eyebrow">Academic Data Center</span>
+        <h1 class="auth-visual-title">学生成绩<br /><em>管理系统</em></h1>
+        <p class="auth-visual-desc">
+            面向教务、教师与学生的成绩管理工作台，统一维护学生、班级、课程与成绩数据，让日常教学管理清晰可查。
+        </p>
+
+        <div class="auth-feature">
+            <div class="auth-feature-item">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                     stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M12 3.2 20 6v6c0 4.3-3.3 7.4-8 9.2-4.7-1.8-8-4.9-8-9.2V6Z" />
+                    <path d="m9 12.2 2.2 2.2L15.4 10" />
+                </svg>
+                <span>教务数据统一管理</span>
+                <span>统一入口</span>
+            </div>
+            <div class="auth-feature-item">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                     stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M3 17.4l5-6.1 4 3.2 5.2-7.2 3.8 4" />
+                    <path d="M3 21h18" />
+                </svg>
+                <span>成绩数据实时可视</span>
+                <span>实时聚合</span>
+            </div>
+            <div class="auth-feature-item">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                     stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <rect x="4.5" y="10.5" width="15" height="10" rx="2" />
+                    <path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" />
+                </svg>
+                <span>多角色安全登录</span>
+                <span>三级权限</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="auth-visual-foot">
+        <span>© 2026 StudentManager</span>
+        <span class="dot" aria-hidden="true"></span>
+        <span>教务教学数据平台</span>
+    </div>
+</section>
+
+<!-- ==========================================================================
+     右侧登录表单
+     ========================================================================== -->
+<section class="auth-panel">
+    <div class="auth-card">
+        <h2 class="auth-title">登录</h2>
+        <p class="auth-subtitle">使用你的校园账号进入学生成绩管理系统</p>
+
+        <form class="auth-form" id="loginForm" method="post" th:action="@{/system/login}" novalidate>
+            <div class="role-segmented" role="radiogroup" aria-label="选择登录身份">
+                <label for="role-student" class="is-active">
+                    <input id="role-student" type="radio" name="type" value="2" checked="checked" />
+                    <span>学生</span>
+                </label>
+                <label for="role-teacher">
+                    <input id="role-teacher" type="radio" name="type" value="3" />
+                    <span>教师</span>
+                </label>
+                <label for="role-admin">
+                    <input id="role-admin" type="radio" name="type" value="1" />
+                    <span>管理员</span>
+                </label>
+            </div>
+
+            <div class="auth-error" id="loginError" role="alert" aria-live="polite">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                     stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <circle cx="12" cy="12" r="8.6" />
+                    <path d="M12 7.8v4.8" />
+                    <path d="M12 16.2h.01" />
+                </svg>
+                <span id="loginErrorText"></span>
+            </div>
+
+            <div class="auth-field">
+                <label class="auth-label" for="username">用户名</label>
+                <div class="auth-input-wrap">
+                    <span class="auth-icon" aria-hidden="true">
+                        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                             stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                            <circle cx="12" cy="8" r="3.4" />
+                            <path d="M5 20a7 7 0 0 1 14 0" />
+                        </svg>
+                    </span>
+                    <input class="auth-input" id="username" name="username" type="text"
+                           placeholder="请输入用户名" autocomplete="username" spellcheck="false" />
+                </div>
+            </div>
+
+            <div class="auth-field">
+                <label class="auth-label" for="password">密码</label>
+                <div class="auth-input-wrap">
+                    <span class="auth-icon" aria-hidden="true">
+                        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                             stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                            <rect x="4.5" y="10.5" width="15" height="10" rx="2" />
+                            <path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" />
+                        </svg>
+                    </span>
+                    <input class="auth-input" id="password" name="password" type="password"
+                           placeholder="请输入密码" autocomplete="current-password" style="padding-right: 46px;" />
+                    <button class="btn btn-icon btn-ghost" type="button" id="togglePwd"
+                            aria-label="显示密码" aria-pressed="false"
+                            style="position: absolute; right: 4px; color: var(--ink-faint);">
+                        <span id="pwdEye" aria-hidden="true"></span>
+                    </button>
+                </div>
+            </div>
+
+            <div class="auth-field">
+                <label class="auth-label" for="code">验证码</label>
+                <div class="captcha-row">
+                    <div class="auth-input-wrap">
+                        <span class="auth-icon" aria-hidden="true">
+                            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                 stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M12 3.2 20 6v6c0 4.3-3.3 7.4-8 9.2-4.7-1.8-8-4.9-8-9.2V6Z" />
+                                <path d="m9 12.2 2.2 2.2L15.4 10" />
+                            </svg>
+                        </span>
+                        <input class="auth-input" id="code" name="code" type="text" maxlength="6"
+                               placeholder="请输入验证码" autocomplete="off" spellcheck="false" />
+                    </div>
+                    <img id="captchaImg" th:src="@{/system/checkCode}" alt="验证码，点击刷新"
+                         title="点击刷新验证码" width="118" height="44" />
+                </div>
+            </div>
+
+            <button class="auth-submit" id="loginBtn" type="submit">登录</button>
+
+            <div class="auth-meta">
+                <span>如遇登录问题，请联系教务处</span>
+                <span class="text-xs">验证码可点击刷新</span>
+            </div>
+        </form>
+
+        <div class="auth-foot">
+            © 2026 学生成绩管理系统 · 仅限授权用户访问
+        </div>
+    </div>
+</section>
+
+<script>
+    (function () {
+        'use strict';
+
+        function init() {
+            var body = document.body;
+            var form = document.getElementById('loginForm');
+            var username = document.getElementById('username');
+            var password = document.getElementById('password');
+            var code = document.getElementById('code');
+            var captchaImg = document.getElementById('captchaImg');
+            var togglePwd = document.getElementById('togglePwd');
+            var pwdEye = document.getElementById('pwdEye');
+            var btn = document.getElementById('loginBtn');
+            var errorBox = document.getElementById('loginError');
+            var errorText = document.getElementById('loginErrorText');
+            var roles = Array.prototype.slice.call(form.querySelectorAll('input[name="type"]'));
+            var labels = Array.prototype.slice.call(form.querySelectorAll('.role-segmented label'));
+            var loginUrl = body.getAttribute('data-login-url');
+            var indexUrl = body.getAttribute('data-index-url');
+            var captchaUrl = body.getAttribute('data-captcha-url');
+            var submitting = false;
+
+            function refreshCaptcha() {
+                captchaImg.src = captchaUrl + '?t=' + new Date().getTime();
+            }
+
+            function showError(message) {
+                errorText.textContent = message || '登录失败，请重试';
+                errorBox.classList.add('is-visible');
+            }
+
+            function hideError() {
+                errorBox.classList.remove('is-visible');
+                errorText.textContent = '';
+            }
+
+            function setLoading(loading) {
+                submitting = loading;
+                btn.disabled = loading;
+                btn.innerHTML = loading
+                    ? '<span class="spinner" style="margin-right: 8px; border-color: rgba(255,255,255,.35); border-top-color: #fff;"></span><span>正在登录…</span>'
+                    : '登录';
+            }
+
+            function syncRole() {
+                labels.forEach(function (label) {
+                    var input = label.querySelector('input');
+                    label.classList.toggle('is-active', !!(input && input.checked));
+                });
+            }
+
+            function selectedType() {
+                for (var i = 0; i < roles.length; i++) {
+                    if (roles[i].checked) return roles[i].value;
+                }
+                return '2';
+            }
+
+            pwdEye.innerHTML = window.App ? App.icon('eye', 18) : '';
+
+            togglePwd.addEventListener('click', function () {
+                var visible = password.type === 'text';
+                password.type = visible ? 'password' : 'text';
+                togglePwd.setAttribute('aria-label', visible ? '显示密码' : '隐藏密码');
+                togglePwd.setAttribute('aria-pressed', visible ? 'false' : 'true');
+                if (window.App) pwdEye.innerHTML = App.icon(visible ? 'eye' : 'eye-off', 18);
+                password.focus();
+            });
+
+            captchaImg.addEventListener('click', refreshCaptcha);
+            roles.forEach(function (radio) {
+                radio.addEventListener('change', function () {
+                    syncRole();
+                    hideError();
+                });
+            });
+            syncRole();
+
+            [username, password, code].forEach(function (input) {
+                input.addEventListener('input', hideError);
+            });
+
+            form.addEventListener('submit', function (event) {
+                event.preventDefault();
+                if (submitting) return;
+                hideError();
+
+                var nameValue = username.value.trim();
+                var pwdValue = password.value;
+                var codeValue = code.value.trim();
+
+                if (!nameValue) {
+                    showError('请输入用户名');
+                    username.focus();
+                    return;
+                }
+                if (!pwdValue) {
+                    showError('请输入密码');
+                    password.focus();
+                    return;
+                }
+                if (!codeValue) {
+                    showError('请输入验证码');
+                    code.focus();
+                    return;
+                }
+
+                setLoading(true);
+
+                App.request(loginUrl, {
+                    method: 'POST',
+                    data: {
+                        username: nameValue,
+                        password: pwdValue,
+                        code: codeValue,
+                        type: selectedType()
+                    }
+                }).then(function (result) {
+                    if (result && result.success) {
+                        window.location.href = indexUrl;
+                        return;
+                    }
+                    showError(result && result.message ? result.message : '登录失败，请重试');
+                    refreshCaptcha();
+                    code.value = '';
+                    code.focus();
+                    setLoading(false);
+                }).catch(function (error) {
+                    showError(error && error.message ? error.message : '网络异常，请稍后重试');
+                    refreshCaptcha();
+                    code.value = '';
+                    code.focus();
+                    setLoading(false);
+                });
+            });
+        }
+
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', init);
+        } else {
+            init();
+        }
+    })();
+</script>
+</body>
+</html>

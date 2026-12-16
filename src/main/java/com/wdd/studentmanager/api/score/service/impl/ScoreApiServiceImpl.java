@@ -1,0 +1,146 @@
+package com.wdd.studentmanager.api.score.service.impl;
+
+import com.wdd.studentmanager.api.score.dto.ScoreCreateRequest;
+import com.wdd.studentmanager.api.score.dto.ScoreUpdateRequest;
+import com.wdd.studentmanager.api.score.service.ScoreApiService;
+import com.wdd.studentmanager.api.score.vo.ScoreVO;
+import com.wdd.studentmanager.common.BusinessException;
+import com.wdd.studentmanager.common.ErrorCode;
+import com.wdd.studentmanager.common.PageResult;
+import com.wdd.studentmanager.domain.Score;
+import com.wdd.studentmanager.mapper.ScoreApiMapper;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.List;
+
+/**
+ * 成绩 REST 服务实现。
+ */
+@Service
+public class ScoreApiServiceImpl implements ScoreApiService {
+
+    private static final int DEFAULT_PAGE_SIZE = 10;
+    private static final int MAX_PAGE_SIZE = 100;
+
+    private final ScoreApiMapper scoreApiMapper;
+
+    public ScoreApiServiceImpl(ScoreApiMapper scoreApiMapper) {
+        this.scoreApiMapper = scoreApiMapper;
+    }
+
+    @Override
+    public PageResult<ScoreVO> page(int page, int size, Integer studentId, Integer courseId) {
+        int safePage = page < 1 ? 1 : page;
+        int safeSize = size < 1 ? DEFAULT_PAGE_SIZE : Math.min(size, MAX_PAGE_SIZE);
+        long total = scoreApiMapper.queryCount(studentId, courseId);
+        List<ScoreVO> records = scoreApiMapper.queryPage(studentId, courseId,
+                (long) (safePage - 1) * safeSize, safeSize);
+        return new PageResult<>(records, total, safePage, safeSize);
+    }
+
+    @Override
+    public ScoreVO detail(Integer id, String role, Long currentUserId) {
+        ScoreVO score = scoreApiMapper.findById(id);
+        if (score == null) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "成绩记录不存在");
+        }
+        if ("2".equals(role) && (currentUserId == null
+                || score.getStudentId() == null
+                || currentUserId.longValue() != score.getStudentId().longValue())) {
+            throw new BusinessException(ErrorCode.FORBIDDEN, "只能查看自己的成绩");
+        }
+        return score;
+    }
+
+    @Override
+    @Transactional
+    public ScoreVO create(ScoreCreateRequest request) {
+        assertStudentExists(request.getStudentId());
+        assertCourseExists(request.getCourseId());
+        if (scoreApiMapper.countByStudentAndCourse(request.getStudentId(), request.getCourseId(), null) > 0) {
+            throw new BusinessException(ErrorCode.CONFLICT, "该学生该课程成绩已录入，请勿重复录入");
+        }
+        if (scoreApiMapper.countSelectedCourse(request.getStudentId(), request.getCourseId()) == 0) {
+            scoreApiMapper.insertSelectedCourse(request.getStudentId(), request.getCourseId());
+        }
+        scoreApiMapper.refreshCourseSelectedNum(request.getCourseId());
+
+        Score score = new Score();
+        score.setStudentId(request.getStudentId());
+        score.setCourseId(request.getCourseId());
+        score.setScore(request.getScore().doubleValue());
+        score.setRemark(request.getRemark());
+        scoreApiMapper.insertScore(score);
+        return scoreApiMapper.findById(score.getId());
+    }
+
+    @Override
+    @Transactional
+    public ScoreVO update(Integer id, ScoreUpdateRequest request) {
+        ScoreVO current = scoreApiMapper.findById(id);
+        if (current == null) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "成绩记录不存在");
+        }
+        assertStudentExists(request.getStudentId());
+        assertCourseExists(request.getCourseId());
+        if (scoreApiMapper.countByStudentAndCourse(request.getStudentId(), request.getCourseId(), id) > 0) {
+            throw new BusinessException(ErrorCode.CONFLICT, "该学生该课程成绩已录入，请勿重复录入");
+        }
+
+        Score score = new Score();
+        score.setId(id);
+        score.setStudentId(request.getStudentId());
+        score.setCourseId(request.getCourseId());
+        score.setScore(request.getScore().doubleValue());
+        score.setRemark(request.getRemark());
+        scoreApiMapper.updateScore(score);
+
+        // 学生或课程变更时同步选课关系与课程已选人数，避免孤儿选课
+        if (!current.getStudentId().equals(request.getStudentId())
+                || !current.getCourseId().equals(request.getCourseId())) {
+            detachSelectedCourseIfEmpty(current.getStudentId(), current.getCourseId());
+            ensureSelectedCourse(request.getStudentId(), request.getCourseId());
+        }
+        return scoreApiMapper.findById(id);
+    }
+
+    @Override
+    @Transactional
+    public void delete(Integer id) {
+        ScoreVO current = scoreApiMapper.findById(id);
+        if (current == null) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "成绩记录不存在");
+        }
+        scoreApiMapper.deleteScore(id);
+        detachSelectedCourseIfEmpty(current.getStudentId(), current.getCourseId());
+    }
+
+    /** 该学生该课程已无任何成绩时，清理选课关系并刷新课程已选人数 */
+    private void detachSelectedCourseIfEmpty(Integer studentId, Integer courseId) {
+        if (scoreApiMapper.countByStudentAndCourse(studentId, courseId, null) == 0
+                && scoreApiMapper.countSelectedCourse(studentId, courseId) > 0) {
+            scoreApiMapper.deleteSelectedCourse(studentId, courseId);
+            scoreApiMapper.refreshCourseSelectedNum(courseId);
+        }
+    }
+
+    private void ensureSelectedCourse(Integer studentId, Integer courseId) {
+        if (scoreApiMapper.countSelectedCourse(studentId, courseId) == 0) {
+            scoreApiMapper.insertSelectedCourse(studentId, courseId);
+            scoreApiMapper.refreshCourseSelectedNum(courseId);
+        }
+    }
+
+    private void assertStudentExists(Integer studentId) {
+        if (studentId == null || scoreApiMapper.countStudentById(studentId) == 0) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "学生不存在");
+        }
+    }
+
+    private void assertCourseExists(Integer courseId) {
+        if (courseId == null || scoreApiMapper.countCourseById(courseId) == 0) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "课程不存在");
+        }
+    }
+}

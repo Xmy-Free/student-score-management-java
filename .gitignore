@@ -1,0 +1,26 @@
+target/
+*.class
+*.jar
+*.war
+
+.idea/
+*.iml
+.vscode/
+.settings/
+.project
+.classpath
+
+*.log
+.DS_Store
+
+# 前端 E2E 依赖与报告生成中间产物
+node_modules/
+大作业报告/_pdf_assets/
+大作业报告/_pdfcheck/
+大作业报告/_report.html
+
+# 报告生成脚本的构建产物与 Python 缓存
+scripts/report_v2/_build/
+__pycache__/
+*.pyc
+.workbuddy/

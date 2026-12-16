@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/shell :: head('工作台')}"></head>
+<body class="app-body">
+
+<div class="app-shell">
+    <aside th:replace="~{fragments/shell :: sidebar('dashboard')}"></aside>
+
+    <div class="app-main">
+        <header th:replace="~{fragments/shell :: topbar('工作台','教学运行数据一览')}"></header>
+
+        <main class="page">
+            <div th:replace="~{system/welcome :: dashboard}"></div>
+        </main>
+    </div>
+</div>
+
+<div th:replace="~{fragments/shell :: toastRoot}"></div>
+
+</body>
+</html>

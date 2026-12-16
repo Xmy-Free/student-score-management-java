@@ -1,0 +1,117 @@
+package com.wdd.studentmanager.api.clazz.service.impl;
+
+import com.wdd.studentmanager.api.clazz.dto.ClazzRequest;
+import com.wdd.studentmanager.api.clazz.service.ClazzApiService;
+import com.wdd.studentmanager.api.clazz.vo.ClazzVO;
+import com.wdd.studentmanager.common.BusinessException;
+import com.wdd.studentmanager.common.ErrorCode;
+import com.wdd.studentmanager.common.PageResult;
+import com.wdd.studentmanager.mapper.ClazzApiMapper;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.List;
+
+/**
+ * 班级 REST API 服务实现。
+ */
+@Service
+public class ClazzApiServiceImpl implements ClazzApiService {
+
+    private static final int DEFAULT_PAGE = 1;
+    private static final int DEFAULT_SIZE = 10;
+    private static final int MAX_SIZE = 100;
+
+    private final ClazzApiMapper clazzApiMapper;
+
+    public ClazzApiServiceImpl(ClazzApiMapper clazzApiMapper) {
+        this.clazzApiMapper = clazzApiMapper;
+    }
+
+    @Override
+    public PageResult<ClazzVO> page(int page, int size, String name) {
+        int safePage = page < 1 ? DEFAULT_PAGE : page;
+        int safeSize = size < 1 ? DEFAULT_SIZE : Math.min(size, MAX_SIZE);
+        String keyword = (name == null || name.trim().isEmpty()) ? null : name.trim();
+        long total = clazzApiMapper.countPage(keyword);
+        List<ClazzVO> records = clazzApiMapper.selectPage(keyword, (safePage - 1) * safeSize, safeSize);
+        return new PageResult<>(records, total, safePage, safeSize);
+    }
+
+    @Override
+    public ClazzVO detail(Integer id) {
+        ClazzVO clazz = clazzApiMapper.selectById(id);
+        if (clazz == null) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "班级不存在");
+        }
+        return clazz;
+    }
+
+    @Override
+    public ClazzVO create(ClazzRequest request) {
+        String name = request.getName().trim();
+        ensureNameAvailable(name, null);
+        ensureHeadTeacherExists(request.getHeadTeacherId());
+        ClazzVO clazz = new ClazzVO();
+        clazz.setName(name);
+        clazz.setInfo(request.getInfo());
+        clazz.setHeadTeacherId(request.getHeadTeacherId());
+        clazzApiMapper.insertClazz(clazz);
+        return clazzApiMapper.selectById(clazz.getId());
+    }
+
+    @Override
+    public ClazzVO update(Integer id, ClazzRequest request) {
+        if (clazzApiMapper.selectById(id) == null) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "班级不存在");
+        }
+        String name = request.getName().trim();
+        ensureNameAvailable(name, id);
+        ensureHeadTeacherExists(request.getHeadTeacherId());
+        clazzApiMapper.updateClazz(id, name, request.getInfo(), request.getHeadTeacherId());
+        return clazzApiMapper.selectById(id);
+    }
+
+    @Override
+    public void delete(Integer id) {
+        if (clazzApiMapper.selectById(id) == null) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "班级不存在");
+        }
+        if (clazzApiMapper.countStudents(id) > 0 || clazzApiMapper.countTeachers(id) > 0) {
+            throw new BusinessException(ErrorCode.CONFLICT, "班级下存在学生或教师，无法删除，请先合并或转移");
+        }
+        clazzApiMapper.deleteClazz(id);
+    }
+
+    @Override
+    @Transactional
+    public void merge(Integer sourceId, Integer targetId) {
+        if (sourceId == null || targetId == null) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "源班级和目标班级不能为空");
+        }
+        if (sourceId.equals(targetId)) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "源班级和目标班级不能相同");
+        }
+        if (clazzApiMapper.selectById(sourceId) == null) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "源班级不存在");
+        }
+        if (clazzApiMapper.selectById(targetId) == null) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "目标班级不存在");
+        }
+        clazzApiMapper.moveStudents(sourceId, targetId);
+        clazzApiMapper.moveTeachers(sourceId, targetId);
+        clazzApiMapper.deleteClazz(sourceId);
+    }
+
+    private void ensureNameAvailable(String name, Integer excludeId) {
+        if (clazzApiMapper.countByName(name, excludeId) > 0) {
+            throw new BusinessException(ErrorCode.CONFLICT, "班级名称已存在");
+        }
+    }
+
+    private void ensureHeadTeacherExists(Integer headTeacherId) {
+        if (headTeacherId != null && clazzApiMapper.countTeacherById(headTeacherId) == 0) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "班主任不存在");
+        }
+    }
+}

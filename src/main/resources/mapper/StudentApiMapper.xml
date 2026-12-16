@@ -1,0 +1,108 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.wdd.studentmanager.mapper.StudentApiMapper">
+
+    <sql id="studentColumns">
+        s.id AS id,
+        s.sn AS sn,
+        s.username AS username,
+        s.clazz_id AS clazzId,
+        c.name AS clazzName,
+        s.sex AS sex,
+        s.mobile AS mobile,
+        s.qq AS qq,
+        s.photo AS photo
+    </sql>
+
+    <select id="selectPage" resultType="com.wdd.studentmanager.api.student.vo.StudentVO">
+        SELECT
+        <include refid="studentColumns"/>
+        FROM s_student s
+        LEFT JOIN s_clazz c ON s.clazz_id = c.id
+        <where>
+            <if test="name != null and name != ''">
+                AND s.username LIKE concat('%', #{name}, '%')
+            </if>
+            <if test="clazzId != null">
+                AND s.clazz_id = #{clazzId}
+            </if>
+        </where>
+        ORDER BY s.id DESC
+        LIMIT #{offset}, #{size}
+    </select>
+
+    <select id="countPage" resultType="long">
+        SELECT count(*)
+        FROM s_student s
+        <where>
+            <if test="name != null and name != ''">
+                AND s.username LIKE concat('%', #{name}, '%')
+            </if>
+            <if test="clazzId != null">
+                AND s.clazz_id = #{clazzId}
+            </if>
+        </where>
+    </select>
+
+    <select id="selectById" resultType="com.wdd.studentmanager.api.student.vo.StudentVO">
+        SELECT
+        <include refid="studentColumns"/>
+        FROM s_student s
+        LEFT JOIN s_clazz c ON s.clazz_id = c.id
+        WHERE s.id = #{id}
+    </select>
+
+    <select id="countClazzById" resultType="int">
+        SELECT count(*) FROM s_clazz WHERE id = #{clazzId}
+    </select>
+
+    <select id="countBySn" resultType="int">
+        SELECT count(*) FROM s_student WHERE sn = #{sn}
+    </select>
+
+    <insert id="insertStudent" parameterType="com.wdd.studentmanager.domain.Student"
+            useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO s_student(sn, username, password, clazz_id, sex, mobile, qq, photo)
+        VALUES (#{sn}, #{username}, #{password}, #{clazzId}, #{sex}, #{mobile}, #{qq}, #{photo})
+    </insert>
+
+    <update id="updateStudent" parameterType="com.wdd.studentmanager.domain.Student">
+        UPDATE s_student
+        <set>
+            username = #{username},
+            clazz_id = #{clazzId},
+            sex = #{sex},
+            <if test="password != null and password != ''">
+                password = #{password},
+            </if>
+            <if test="mobile != null">
+                mobile = #{mobile},
+            </if>
+            <if test="qq != null">
+                qq = #{qq},
+            </if>
+            <if test="photo != null">
+                photo = #{photo},
+            </if>
+        </set>
+        WHERE id = #{id}
+    </update>
+
+    <delete id="deleteScoresByStudentId">
+        DELETE FROM s_score WHERE student_id = #{studentId}
+    </delete>
+
+    <delete id="deleteSelectedCoursesByStudentId">
+        DELETE FROM s_selected_course WHERE student_id = #{studentId}
+    </delete>
+
+    <update id="refreshAllSelectedNum">
+        UPDATE s_course c
+        SET c.selected_num = (SELECT COUNT(*) FROM s_selected_course sc WHERE sc.course_id = c.id)
+    </update>
+
+    <delete id="deleteStudentById">
+        DELETE FROM s_student WHERE id = #{id}
+    </delete>
+
+</mapper>
