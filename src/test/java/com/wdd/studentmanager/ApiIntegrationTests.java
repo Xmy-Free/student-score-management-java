@@ -21,10 +21,12 @@ import static org.hamcrest.Matchers.everyItem;
 import static org.hamcrest.Matchers.greaterThanOrEqualTo;
 import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.not;
+import static org.hamcrest.Matchers.nullValue;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -293,6 +295,98 @@ class ApiIntegrationTests {
                         .session(admin))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value(409));
+    }
+
+    @Test
+    void teacherDetailReturnsTitleEducationAndHeadClazz() throws Exception {
+        MockHttpSession admin = login("admin", "123456", "1");
+
+        mockMvc.perform(get("/api/teachers/18").session(admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(200))
+                .andExpect(jsonPath("$.data.title").value("教授"))
+                .andExpect(jsonPath("$.data.education").value("博士"))
+                .andExpect(jsonPath("$.data.headClazzName").value(not(emptyString())));
+    }
+
+    @Test
+    void teacherCreateRejectsTitleOutsideDictionary() throws Exception {
+        MockHttpSession admin = login("admin", "123456", "1");
+
+        mockMvc.perform(post("/api/teachers")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(
+                                teacherBody("apiBadTitle" + System.nanoTime(), "院士", "博士")))
+                        .session(admin))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(400));
+    }
+
+    @Test
+    void teacherCreatePersistsTitleEducationAndHeadClazzLifecycle() throws Exception {
+        MockHttpSession admin = login("admin", "123456", "1");
+        String suffix = String.valueOf(System.nanoTime());
+
+        MvcResult created = mockMvc.perform(post("/api/teachers")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(
+                                teacherBody("apiTeacher" + suffix, "讲师", "硕士")))
+                        .session(admin))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.code").value(201))
+                .andExpect(jsonPath("$.data.title").value("讲师"))
+                .andExpect(jsonPath("$.data.education").value("硕士"))
+                .andReturn();
+        int teacherId = dataId(created);
+
+        int firstClazzId = createClazz(admin, "API班主任甲" + suffix);
+        int secondClazzId = createClazz(admin, "API班主任乙" + suffix);
+
+        mockMvc.perform(put("/api/teachers/" + teacherId + "/head-class")
+                        .param("clazzId", String.valueOf(firstClazzId))
+                        .session(admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.headClazzId").value(firstClazzId));
+
+        mockMvc.perform(put("/api/teachers/" + teacherId + "/head-class")
+                        .param("clazzId", String.valueOf(secondClazzId))
+                        .session(admin))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value(409));
+
+        mockMvc.perform(delete("/api/teachers/" + teacherId + "/head-class").session(admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.headClazzId").value(nullValue()));
+    }
+
+    @Test
+    void assignHeadClazzRejectsMissingTeacherAndStudentRole() throws Exception {
+        MockHttpSession admin = login("admin", "123456", "1");
+        int clazzId = createClazz(admin, "API班主任丙" + System.nanoTime());
+
+        mockMvc.perform(put("/api/teachers/999999/head-class")
+                        .param("clazzId", String.valueOf(clazzId))
+                        .session(admin))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value(404));
+
+        MockHttpSession student = login("张三纷", "123456", "2");
+        mockMvc.perform(put("/api/teachers/9/head-class")
+                        .param("clazzId", String.valueOf(clazzId))
+                        .session(student))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value(403));
+    }
+
+    private Map<String, Object> teacherBody(String username, String title, String education) {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("username", username);
+        body.put("password", "123456");
+        body.put("clazzId", 1);
+        body.put("sex", "男");
+        body.put("title", title);
+        body.put("education", education);
+        return body;
     }
 
     private MockHttpSession login(String username, String password, String type) throws Exception {
