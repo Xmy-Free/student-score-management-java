@@ -15,6 +15,8 @@ public class Teacher {
     private String sex = "男";
     private String mobile;
     private String qq;
+    private String title;//职称
+    private String education;//学历
     private String photo;//头像
 
     public int getId() {
@@ -79,6 +81,22 @@ public class Teacher {
 
     public void setQq(String qq) {
         this.qq = qq;
+    }
+
+    public String getTitle() {
+        return title;
+    }
+
+    public void setTitle(String title) {
+        this.title = title;
+    }
+
+    public String getEducation() {
+        return education;
+    }
+
+    public void setEducation(String education) {
+        this.education = education;
     }
 
     public String getPhoto() {

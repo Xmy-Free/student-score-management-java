@@ -11,6 +11,8 @@
         <result column="sex" property="sex"/>
         <result column="mobile" property="mobile"/>
         <result column="qq" property="qq"/>
+        <result column="title" property="title"/>
+        <result column="education" property="education"/>
         <result column="photo" property="photo"/>
     </resultMap>
 
@@ -27,7 +29,7 @@
 
     <select id="queryPage" resultMap="TeacherVOInfo">
         SELECT t.id, t.sn, t.username, t.clazz_id, c.name AS clazz_name,
-               t.sex, t.mobile, t.qq, t.photo
+               t.sex, t.mobile, t.qq, t.title, t.education, t.photo
         FROM s_teacher t
         LEFT JOIN s_clazz c ON c.id = t.clazz_id
         <include refid="whereCondition"/>
@@ -43,7 +45,7 @@
 
     <select id="findVOById" resultMap="TeacherVOInfo">
         SELECT t.id, t.sn, t.username, t.clazz_id, c.name AS clazz_name,
-               t.sex, t.mobile, t.qq, t.photo
+               t.sex, t.mobile, t.qq, t.title, t.education, t.photo
         FROM s_teacher t
         LEFT JOIN s_clazz c ON c.id = t.clazz_id
         WHERE t.id = #{id}
@@ -59,8 +61,8 @@
 
     <insert id="insertTeacher" parameterType="com.wdd.studentmanager.domain.Teacher"
             useGeneratedKeys="true" keyProperty="id">
-        INSERT INTO s_teacher(sn, username, password, clazz_id, sex, mobile, qq, photo)
-        VALUES(#{sn}, #{username}, #{password}, #{clazzId}, #{sex}, #{mobile}, #{qq}, #{photo})
+        INSERT INTO s_teacher(sn, username, password, clazz_id, sex, mobile, qq, title, education, photo)
+        VALUES(#{sn}, #{username}, #{password}, #{clazzId}, #{sex}, #{mobile}, #{qq}, #{title}, #{education}, #{photo})
     </insert>
 
     <update id="updateTeacher" parameterType="com.wdd.studentmanager.domain.Teacher">
@@ -72,6 +74,8 @@
             <if test="sex != null">sex = #{sex},</if>
             <if test="mobile != null">mobile = #{mobile},</if>
             <if test="qq != null">qq = #{qq},</if>
+            <if test="title != null">title = #{title},</if>
+            <if test="education != null">education = #{education},</if>
             <if test="photo != null">photo = #{photo},</if>
         </set>
         WHERE id = #{id}

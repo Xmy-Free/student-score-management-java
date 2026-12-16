@@ -11,6 +11,8 @@
         <result column="sex" property="sex"/>
         <result column="mobile" property="mobile"/>
         <result column="qq" property="qq"/>
+        <result column="title" property="title"/>
+        <result column="education" property="education"/>
         <result column="photo" property="photo"/>
     </resultMap>
 
@@ -36,8 +38,8 @@
     </select>
 
     <insert id="addTeacher" parameterType="Teacher">
-        insert into s_teacher(sn,username,password,clazz_id,sex,mobile,qq,photo)
-        values(#{sn},#{username},#{password},#{clazzId},#{sex},#{mobile},#{qq},#{photo})
+        insert into s_teacher(sn,username,password,clazz_id,sex,mobile,qq,title,education,photo)
+        values(#{sn},#{username},#{password},#{clazzId},#{sex},#{mobile},#{qq},#{title},#{education},#{photo})
     </insert>
 
     <delete id="deleteTeacher" parameterType="java.util.ArrayList">
@@ -67,6 +69,12 @@
             </if>
             <if test="qq != null">
                 qq = #{qq},
+            </if>
+            <if test="title != null">
+                title = #{title},
+            </if>
+            <if test="education != null">
+                education = #{education},
             </if>
             <if test="photo != null">
                 photo = #{photo},
