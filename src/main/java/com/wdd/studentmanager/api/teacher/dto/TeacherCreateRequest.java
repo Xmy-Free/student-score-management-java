@@ -31,6 +31,12 @@ public class TeacherCreateRequest {
     @Size(max = 18, message = "QQ长度不能超过18")
     private String qq;
 
+    @Size(max = 16, message = "职称长度不能超过16")
+    private String title;
+
+    @Size(max = 16, message = "学历长度不能超过16")
+    private String education;
+
     private String photo;
 
     public String getUsername() {
@@ -79,6 +85,22 @@ public class TeacherCreateRequest {
 
     public void setQq(String qq) {
         this.qq = qq;
+    }
+
+    public String getTitle() {
+        return title;
+    }
+
+    public void setTitle(String title) {
+        this.title = title;
+    }
+
+    public String getEducation() {
+        return education;
+    }
+
+    public void setEducation(String education) {
+        this.education = education;
     }
 
     public String getPhoto() {

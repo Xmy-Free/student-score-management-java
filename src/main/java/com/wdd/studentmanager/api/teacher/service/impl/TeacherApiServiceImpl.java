@@ -13,12 +13,18 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Set;
 
 /**
  * 教师 REST 接口服务实现。
  */
 @Service
 public class TeacherApiServiceImpl implements TeacherApiService {
+
+    /** 职称字典 */
+    private static final Set<String> TITLES = Set.of("助教", "讲师", "副教授", "教授");
+    /** 学历字典 */
+    private static final Set<String> EDUCATIONS = Set.of("专科", "本科", "硕士", "博士");
 
     private final TeacherApiMapper teacherApiMapper;
 
@@ -62,6 +68,8 @@ public class TeacherApiServiceImpl implements TeacherApiService {
         teacher.setSex(request.getSex());
         teacher.setMobile(request.getMobile());
         teacher.setQq(request.getQq());
+        teacher.setTitle(checkTitle(request.getTitle()));
+        teacher.setEducation(checkEducation(request.getEducation()));
         teacher.setPhoto(request.getPhoto());
         teacherApiMapper.insertTeacher(teacher);
         return teacherApiMapper.findVOById(teacher.getId());
@@ -85,6 +93,8 @@ public class TeacherApiServiceImpl implements TeacherApiService {
         teacher.setSex(request.getSex());
         teacher.setMobile(request.getMobile());
         teacher.setQq(request.getQq());
+        teacher.setTitle(checkTitle(request.getTitle()));
+        teacher.setEducation(checkEducation(request.getEducation()));
         teacher.setPhoto(request.getPhoto());
         teacherApiMapper.updateTeacher(teacher);
         return teacherApiMapper.findVOById(id);
@@ -105,5 +115,33 @@ public class TeacherApiServiceImpl implements TeacherApiService {
             teacherApiMapper.deleteCoursesByTeacherId(id);
         }
         teacherApiMapper.deleteTeacherById(id);
+    }
+
+    /**
+     * 校验职称：空值放行，非空时必须是字典内的取值。
+     */
+    private String checkTitle(String title) {
+        String value = title == null ? null : title.trim();
+        if (value == null || value.isEmpty()) {
+            return null;
+        }
+        if (!TITLES.contains(value)) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "职称只能为助教、讲师、副教授或教授");
+        }
+        return value;
+    }
+
+    /**
+     * 校验学历：空值放行，非空时必须是字典内的取值。
+     */
+    private String checkEducation(String education) {
+        String value = education == null ? null : education.trim();
+        if (value == null || value.isEmpty()) {
+            return null;
+        }
+        if (!EDUCATIONS.contains(value)) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "学历只能为专科、本科、硕士或博士");
+        }
+        return value;
     }
 }

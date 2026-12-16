@@ -13,6 +13,8 @@ public class TeacherVO {
     private String sex;
     private String mobile;
     private String qq;
+    private String title;
+    private String education;
     private String photo;
 
     public Integer getId() {
@@ -77,6 +79,22 @@ public class TeacherVO {
 
     public void setQq(String qq) {
         this.qq = qq;
+    }
+
+    public String getTitle() {
+        return title;
+    }
+
+    public void setTitle(String title) {
+        this.title = title;
+    }
+
+    public String getEducation() {
+        return education;
+    }
+
+    public void setEducation(String education) {
+        this.education = education;
     }
 
     public String getPhoto() {
