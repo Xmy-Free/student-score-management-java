@@ -1,6 +1,7 @@
 package com.wdd.studentmanager.mapper;
 
 import com.wdd.studentmanager.domain.Score;
+import org.apache.ibatis.annotations.Param;
 
 import java.util.List;
 import java.util.Map;
@@ -25,4 +26,9 @@ public interface ScoreMapper {
     int deleteScore(Integer id);
 
     List<Score> getAll(Score score);
+
+    /** 导入成绩时按学生姓名/课程名称查找 id，查不到返回 null */
+    Integer findStudentIdByName(@Param("username") String username);
+
+    Integer findCourseIdByName(@Param("name") String name);
 }

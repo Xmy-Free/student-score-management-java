@@ -65,4 +65,14 @@ public class ScoreServiceImpl implements ScoreService {
     public List<Score> getAll(Score score) {
         return scoreMapper.getAll(score);
     }
+
+    @Override
+    public Integer findStudentIdByName(String username) {
+        return scoreMapper.findStudentIdByName(username);
+    }
+
+    @Override
+    public Integer findCourseIdByName(String name) {
+        return scoreMapper.findCourseIdByName(name);
+    }
 }

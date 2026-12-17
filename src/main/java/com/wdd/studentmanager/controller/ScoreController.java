@@ -2,22 +2,25 @@ package com.wdd.studentmanager.controller;
 
 import com.wdd.studentmanager.domain.Score;
 import com.wdd.studentmanager.domain.Student;
-import com.wdd.studentmanager.service.CourseService;
 import com.wdd.studentmanager.service.ScoreService;
 import com.wdd.studentmanager.service.SelectedCourseService;
-import com.wdd.studentmanager.service.StudentService;
 import com.wdd.studentmanager.util.AjaxResult;
 import com.wdd.studentmanager.util.Const;
 import com.wdd.studentmanager.util.PageBean;
+import org.apache.poi.ss.usermodel.DataFormatter;
+import org.apache.poi.ss.usermodel.FormulaEvaluator;
 import org.apache.poi.xssf.usermodel.XSSFCell;
 import org.apache.poi.xssf.usermodel.XSSFRow;
 import org.apache.poi.xssf.usermodel.XSSFSheet;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Controller;
 import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.util.HtmlUtils;
 
 import jakarta.servlet.ServletOutputStream;
 import jakarta.servlet.http.HttpServletResponse;
@@ -39,12 +42,10 @@ import java.util.Map;
 @RequestMapping("/score")
 public class ScoreController {
 
+    private static final Logger log = LoggerFactory.getLogger(ScoreController.class);
+
     @Autowired
     private ScoreService scoreService;
-    @Autowired
-    private StudentService studentService;
-    @Autowired
-    private CourseService courseService;
     @Autowired
     private SelectedCourseService selectedCourseService;
 
@@ -187,72 +188,143 @@ public class ScoreController {
     @ResponseBody
     public void importScore(@RequestParam("importScore") MultipartFile importScore, HttpServletResponse response){
         response.setCharacterEncoding("UTF-8");
-        try {
-            InputStream inputStream = importScore.getInputStream();
-            XSSFWorkbook xssfWorkbook = new XSSFWorkbook(inputStream);
+        response.setContentType("text/html;charset=UTF-8");
+        StringBuilder errorMsg = new StringBuilder();
+        int count = 0;
+        try (InputStream inputStream = importScore.getInputStream();
+             XSSFWorkbook xssfWorkbook = new XSSFWorkbook(inputStream)) {
             XSSFSheet sheetAt = xssfWorkbook.getSheetAt(0);
-            int count = 0;
-            String errorMsg = "";
+            DataFormatter formatter = new DataFormatter();
+            FormulaEvaluator evaluator = xssfWorkbook.getCreationHelper().createFormulaEvaluator();
             for(int rowNum = 1; rowNum <= sheetAt.getLastRowNum(); rowNum++){
                 XSSFRow row = sheetAt.getRow(rowNum); // 获取第rowNum行
-                //第0列
-                XSSFCell cell = row.getCell(0); // 获取第rowNum行的第0列 即坐标（rowNum，0）
-                if(cell == null){
-                    errorMsg += "第" + rowNum + "行学生缺失！\n";
+                if(isBlankRow(row, formatter, evaluator)){
+                    continue; // 跳过整行为空的记录
+                }
+                String studentName = cellText(row, 0, formatter, evaluator);
+                String courseName = cellText(row, 1, formatter, evaluator);
+                String scoreText = cellText(row, 2, formatter, evaluator);
+                if(studentName.isEmpty()){
+                    errorMsg.append("第").append(rowNum).append("行学生缺失！\n");
                     continue;
                 }
-                //第1列
-                cell = row.getCell(1);
-                if(cell == null){
-                    errorMsg += "第" + rowNum + "行课程缺失！\n";
+                if(courseName.isEmpty()){
+                    errorMsg.append("第").append(rowNum).append("行课程缺失！\n");
                     continue;
                 }
-                //第2列
-                cell = row.getCell(2);
-                if(cell == null){
-                    errorMsg += "第" + rowNum + "行成绩缺失！\n";
+                if(scoreText.isEmpty()){
+                    errorMsg.append("第").append(rowNum).append("行成绩缺失！\n");
                     continue;
                 }
-                double scoreValue = cell.getNumericCellValue();
-                //第3列
-                cell = row.getCell(3);
-                String remark = null;
-                if(cell != null){
-                    remark = cell.getStringCellValue();
+                Double scoreValue = parseScore(scoreText);
+                if(scoreValue == null){
+                    errorMsg.append("第").append(rowNum).append("行成绩格式不正确！\n");
+                    continue;
                 }
 
-                //将学生，课程转换为id,存入数据库
-                // 1)首先获取对应的id
-                int studentId = studentService.findByName(row.getCell(0).getStringCellValue());
-                int courseId = courseService.findByName(row.getCell(1).getStringCellValue());
-                // 2)判断是否已存在数据库中
+                // 将学生、课程转换为 id，查不到时记录错误并继续处理下一行
+                Integer studentId = scoreService.findStudentIdByName(studentName);
+                if(studentId == null){
+                    errorMsg.append("第").append(rowNum).append("行学生不存在：")
+                            .append(studentName).append("！\n");
+                    continue;
+                }
+                Integer courseId = scoreService.findCourseIdByName(courseName);
+                if(courseId == null){
+                    errorMsg.append("第").append(rowNum).append("行课程不存在：")
+                            .append(courseName).append("！\n");
+                    continue;
+                }
+                String remark = cellText(row, 3, formatter, evaluator);
+                if(remark.isEmpty()){
+                    remark = null;
+                }
+
                 Score score = new Score();
                 score.setStudentId(studentId);
                 score.setCourseId(courseId);
                 score.setScore(scoreValue);
                 score.setRemark(remark);
-                if(!scoreService.isScore(score)){
-                    // 3)存入数据库
-                    int i = scoreService.addScore(score);
-                    if(i > 0){
-                        count ++ ;
-                    }
+                String invalid = validateScore(score);
+                if(invalid != null){
+                    errorMsg.append("第").append(rowNum).append("行").append(invalid).append("！\n");
+                    continue;
+                }
+                if(scoreService.isScore(score)){
+                    errorMsg.append("第").append(rowNum).append("行已录入，不重复录入！\n");
+                    continue;
+                }
+                if(scoreService.addScore(score) > 0){
+                    count ++ ;
                 }else{
-                    errorMsg += "第" + rowNum + "行已录入，不重复录入！\n";
+                    errorMsg.append("第").append(rowNum).append("行录入失败！\n");
                 }
             }
-            errorMsg += "成功录入" + count + "条成绩信息！";
-            response.getWriter().write("<div id='message'>"+errorMsg+"</div>");
-
-        } catch (IOException e) {
-            e.printStackTrace();
+            errorMsg.append("成功录入").append(count).append("条成绩信息！");
+            response.getWriter().write("<div id='message'>" + HtmlUtils.htmlEscape(errorMsg.toString()) + "</div>");
+        } catch (Exception e) {
+            log.warn("导入成绩失败", e);
             try {
-                response.getWriter().write("<div id='message'>上传错误</div>");
+                response.getWriter().write("<div id='message'>上传错误：文件格式不正确或无法读取</div>");
             } catch (IOException ex) {
-                ex.printStackTrace();
+                log.warn("写入导入结果失败", ex);
             }
         }
+    }
 
+    /** 判断成绩行是否为空行（学生、课程、成绩、备注四列都为空） */
+    private boolean isBlankRow(XSSFRow row, DataFormatter formatter, FormulaEvaluator evaluator) {
+        if (row == null) {
+            return true;
+        }
+        for (int column = 0; column < 4; column++) {
+            if (!cellText(row, column, formatter, evaluator).isEmpty()) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** 读取单元格文本，兼容数字、字符串与公式单元格 */
+    private String cellText(XSSFRow row, int column, DataFormatter formatter, FormulaEvaluator evaluator) {
+        if (row == null) {
+            return "";
+        }
+        XSSFCell cell = row.getCell(column);
+        if (cell == null) {
+            return "";
+        }
+        try {
+            return formatter.formatCellValue(cell, evaluator).trim();
+        } catch (RuntimeException e) {
+            // 公式无法计算时退回读取单元格原始内容，避免单行异常中断整个导入
+            return formatter.formatCellValue(cell).trim();
+        }
+    }
+
+    /** 把成绩单元格文本解析为数字，格式非法时返回 null */
+    private Double parseScore(String scoreText) {
+        try {
+            double value = Double.parseDouble(scoreText);
+            if (Double.isNaN(value) || Double.isInfinite(value)) {
+                return null;
+            }
+            return value;
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
+    /** 校验成绩与备注的业务约束，合法时返回 null */
+    private String validateScore(Score score) {
+        double value = score.getScore();
+        if (Double.isNaN(value) || value < 0 || value > 100) {
+            return "成绩必须在 0 到 100 之间";
+        }
+        if (score.getRemark() != null && score.getRemark().length() > 128) {
+            return "备注长度不能超过 128 个字符";
+        }
+        return null;
     }
 
 

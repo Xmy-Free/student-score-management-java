@@ -92,5 +92,13 @@
         </where>
     </select>
 
+    <select id="findStudentIdByName" resultType="java.lang.Integer">
+        select id from s_student where username = #{username} limit 1
+    </select>
+
+    <select id="findCourseIdByName" resultType="java.lang.Integer">
+        select id from s_course where name = #{name} limit 1
+    </select>
+
 
 </mapper>

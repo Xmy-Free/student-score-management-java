@@ -24,4 +24,8 @@ public interface ScoreService {
     int deleteScore(Integer id);
 
     List<Score> getAll(Score score);
+
+    Integer findStudentIdByName(String username);
+
+    Integer findCourseIdByName(String name);
 }
