@@ -165,6 +165,7 @@ CREATE TABLE `s_student` (
   `qq` varchar(18) DEFAULT NULL,
   `photo` varchar(255) DEFAULT NULL,
   PRIMARY KEY (`id`,`sn`),
+  UNIQUE KEY `uk_student_id` (`id`),
   KEY `student_clazz_id_foreign` (`clazz_id`),
   CONSTRAINT `student_clazz_id_foreign` FOREIGN KEY (`clazz_id`) REFERENCES `s_clazz` (`id`)
 ) ENGINE=InnoDB AUTO_INCREMENT=10 DEFAULT CHARSET=utf8;
@@ -190,6 +191,7 @@ CREATE TABLE `s_teacher` (
   `education` varchar(16) DEFAULT NULL COMMENT '学历',
   `photo` varchar(255) DEFAULT NULL,
   PRIMARY KEY (`id`,`sn`),
+  UNIQUE KEY `uk_teacher_id` (`id`),
   KEY `student_clazz_id_foreign` (`clazz_id`),
   CONSTRAINT `s_teacher_ibfk_1` FOREIGN KEY (`clazz_id`) REFERENCES `s_clazz` (`id`)
 ) ENGINE=InnoDB AUTO_INCREMENT=19 DEFAULT CHARSET=utf8;
