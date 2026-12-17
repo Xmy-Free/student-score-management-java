@@ -4,9 +4,11 @@ import com.wdd.studentmanager.api.clazz.dto.ClazzRequest;
 import com.wdd.studentmanager.api.clazz.service.ClazzApiService;
 import com.wdd.studentmanager.api.clazz.vo.ClazzVO;
 import com.wdd.studentmanager.common.BusinessException;
+import com.wdd.studentmanager.common.ClazzDetailCache;
 import com.wdd.studentmanager.common.ErrorCode;
 import com.wdd.studentmanager.common.PageResult;
 import com.wdd.studentmanager.mapper.ClazzApiMapper;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -24,9 +26,11 @@ public class ClazzApiServiceImpl implements ClazzApiService {
     private static final int MAX_SIZE = 100;
 
     private final ClazzApiMapper clazzApiMapper;
+    private final ClazzDetailCache clazzDetailCache;
 
-    public ClazzApiServiceImpl(ClazzApiMapper clazzApiMapper) {
+    public ClazzApiServiceImpl(ClazzApiMapper clazzApiMapper, ClazzDetailCache clazzDetailCache) {
         this.clazzApiMapper = clazzApiMapper;
+        this.clazzDetailCache = clazzDetailCache;
     }
 
     @Override
@@ -40,6 +44,7 @@ public class ClazzApiServiceImpl implements ClazzApiService {
     }
 
     @Override
+    @Cacheable(cacheNames = ClazzDetailCache.CACHE_NAME, key = "#id")
     public ClazzVO detail(Integer id) {
         ClazzVO clazz = clazzApiMapper.selectById(id);
         if (clazz == null) {
