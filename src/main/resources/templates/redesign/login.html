@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{redesign/fragments/shell :: head('登录')}"></head>
+<body class="auth-body"
+      th:attr="data-login-url=@{/system/login},data-index-url=@{/redesign/index},data-captcha-url=@{/system/checkCode}">
+<a class="skip-link" href="#loginForm">跳到登录表单</a>
+
+<div class="auth-layout">
+  <section class="auth-visual" aria-label="系统介绍">
+    <svg class="auth-rules" viewBox="0 0 800 900" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+      <defs>
+        <pattern id="ledgerLines" width="800" height="36" patternUnits="userSpaceOnUse">
+          <line x1="0" y1="35.5" x2="800" y2="35.5" stroke="rgba(255,255,255,0.055)" stroke-width="1"/>
+        </pattern>
+      </defs>
+      <rect width="800" height="900" fill="url(#ledgerLines)"/>
+      <line x1="72" y1="0" x2="72" y2="900" stroke="rgba(165,180,255,0.16)" stroke-width="1"/>
+      <line x1="78" y1="0" x2="78" y2="900" stroke="rgba(165,180,255,0.10)" stroke-width="1"/>
+    </svg>
+
+    <div class="auth-brand">
+      <span class="brand-mark" aria-hidden="true">
+        <svg width="30" height="30" viewBox="0 0 28 28" fill="none" aria-hidden="true" focusable="false">
+          <path d="M5.6 6.4h9.8a3 3 0 0 1 3 3v12.4H8.6a3 3 0 0 1-3-3V6.4Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>
+          <path d="M5.6 18.8a3 3 0 0 1 3-3h9.8" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+          <path d="M9.2 9.8h5.2M9.2 13.1h3.4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+          <circle cx="20.6" cy="8" r="4.8" fill="none" stroke="#A5B4FF" stroke-opacity="0.45" stroke-width="1.2"/>
+          <circle cx="20.6" cy="8" r="3.1" fill="#A5B4FF"/>
+        </svg>
+      </span>
+      <span class="auth-brand-name">StudentManager</span>
+      <span class="auth-brand-divider" aria-hidden="true"></span>
+      <span class="auth-brand-sub">学生成绩管理系统</span>
+    </div>
+
+    <div class="auth-hero">
+      <h1 class="auth-headline">让每一份成绩，<br><span class="auth-headline-accent">清晰可查。</span></h1>
+      <p class="auth-desc">面向教务、教师与学生的成绩管理工作台，统一维护学生、班级、课程与成绩数据，让日常教学管理清晰可查。</p>
+
+      <div class="ledger-card" aria-label="成绩数据摘录">
+        <div class="ledger-head">
+          <span class="ledger-title">成绩概览 · 全部课程</span>
+          <span class="ledger-term">实时数据</span>
+        </div>
+        <div class="ledger-stats">
+          <div>
+            <div class="ledger-stat-label">平均分</div>
+            <div class="ledger-stat-value" th:text="${ledger.avg}">—</div>
+          </div>
+          <div>
+            <div class="ledger-stat-label">及格率</div>
+            <div class="ledger-stat-value" th:text="${ledger.pass}">—</div>
+          </div>
+          <div>
+            <div class="ledger-stat-label">最高分</div>
+            <div class="ledger-stat-value" th:text="${ledger.max}">—</div>
+          </div>
+        </div>
+        <div class="ledger-rows" th:if="${!#lists.isEmpty(ledger.rows)}">
+          <div class="ledger-row" th:each="row : ${ledger.rows}">
+            <span class="ledger-row-name" th:text="${row.name}" th:title="${row.name}">课程名称</span>
+            <span class="ledger-track" aria-hidden="true"><span class="ledger-fill" th:style="'width:' + ${row.pct} + '%'"></span></span>
+            <span class="ledger-score" th:text="${row.avg}">0.0</span>
+            <span class="badge badge--on-dark" th:text="${row.level}">合格</span>
+          </div>
+        </div>
+        <p class="ledger-empty" th:if="${#lists.isEmpty(ledger.rows)}">暂无成绩数据，登录后可在工作台查看统计。</p>
+        <div class="ledger-foot">
+          <span class="seal" aria-hidden="true">印</span>
+          <span>按课程平均分由高到低取前 5 门</span>
+        </div>
+      </div>
+
+      <ul class="auth-features" aria-label="系统特点">
+        <li>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>
+          教务数据统一管理
+        </li>
+        <li>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>
+          成绩数据实时可视
+        </li>
+        <li>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>
+          多角色安全登录
+        </li>
+      </ul>
+    </div>
+
+    <div class="auth-visual-foot">
+      <span>© 2026 StudentManager</span>
+      <span>教务教学数据平台</span>
+    </div>
+  </section>
+
+  <main class="auth-panel">
+    <div class="auth-card">
+      <div class="auth-card-brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="26" height="26" viewBox="0 0 28 28" fill="none" aria-hidden="true" focusable="false">
+            <path d="M5.6 6.4h9.8a3 3 0 0 1 3 3v12.4H8.6a3 3 0 0 1-3-3V6.4Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>
+            <path d="M5.6 18.8a3 3 0 0 1 3-3h9.8" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+            <path d="M9.2 9.8h5.2M9.2 13.1h3.4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+            <circle cx="20.6" cy="8" r="3.1" fill="#533AFD"/>
+          </svg>
+        </span>
+        <span class="brand-name">StudentManager</span>
+      </div>
+
+      <h2 class="auth-title">登录</h2>
+      <p class="auth-sub">使用校园账号进入学生成绩管理系统</p>
+
+      <form class="auth-form" id="loginForm" method="post" th:action="@{/system/login}" novalidate>
+        <div class="role-seg" role="radiogroup" aria-label="选择登录身份">
+          <label class="role-opt" for="role-student">
+            <input id="role-student" type="radio" name="type" value="2" checked>
+            <span>学生</span>
+          </label>
+          <label class="role-opt" for="role-teacher">
+            <input id="role-teacher" type="radio" name="type" value="3">
+            <span>教师</span>
+          </label>
+          <label class="role-opt" for="role-admin">
+            <input id="role-admin" type="radio" name="type" value="1">
+            <span>管理员</span>
+          </label>
+        </div>
+
+        <div class="auth-error" id="loginError" role="alert" aria-live="assertive">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 4.2 21 19.8H3Z"/><path d="M12 10v4.2M12 17.1h.01"/>
+          </svg>
+          <span id="loginErrorText"></span>
+        </div>
+
+        <div class="auth-field">
+          <label class="auth-field-label" for="username">用户名</label>
+          <div class="input-wrap">
+            <span class="input-icon" aria-hidden="true">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="8" r="3.4"/><path d="M4.8 20.2a7.2 7.2 0 0 1 14.4 0"/>
+              </svg>
+            </span>
+            <input class="input" id="username" name="username" type="text" placeholder="请输入用户名" autocomplete="username" spellcheck="false">
+          </div>
+        </div>
+
+        <div class="auth-field">
+          <label class="auth-field-label" for="password">密码</label>
+          <div class="input-wrap">
+            <span class="input-icon" aria-hidden="true">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="4.8" y="10.4" width="14.4" height="9.6" rx="2"/><path d="M8.2 10.4V8a3.8 3.8 0 0 1 7.6 0v2.4"/>
+              </svg>
+            </span>
+            <input class="input" id="password" name="password" type="password" placeholder="请输入密码" autocomplete="current-password" style="padding-right: 44px;">
+            <button class="icon-btn pwd-toggle" type="button" id="togglePwd" aria-label="显示密码" aria-pressed="false"></button>
+          </div>
+        </div>
+
+        <div class="auth-field">
+          <label class="auth-field-label" for="code">验证码</label>
+          <div class="captcha-row">
+            <div class="input-wrap">
+              <span class="input-icon" aria-hidden="true">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M12 3.2 19.5 6v5.6c0 4.2-3.1 7.2-7.5 9.2-4.4-2-7.5-5-7.5-9.2V6Z"/><path d="m9 12.2 2.1 2.1 3.9-4"/>
+                </svg>
+              </span>
+              <input class="input" id="code" name="code" type="text" maxlength="6" placeholder="请输入验证码" autocomplete="off" autocapitalize="characters" spellcheck="false">
+            </div>
+            <button class="captcha-btn" type="button" id="captchaBtn" aria-label="验证码，点击刷新" title="点击刷新验证码">
+              <img id="captchaImg" th:src="@{/system/checkCode(w=120,h=40)}" alt="验证码，点击刷新" width="120" height="40">
+            </button>
+          </div>
+        </div>
+
+        <button class="btn btn-primary btn-lg auth-submit" id="loginBtn" type="submit">登录</button>
+
+        <div class="auth-meta">
+          <span>如遇登录问题，请联系教务处</span>
+          <span>验证码可点击刷新</span>
+        </div>
+      </form>
+
+      <p class="auth-foot">© 2026 学生成绩管理系统 · 仅限授权用户访问</p>
+    </div>
+  </main>
+</div>
+
+<div class="toast-root" id="toastRoot" aria-live="polite" aria-atomic="false"></div>
+
+<script th:src="@{/redesign/assets/js/integrated/shell.js}"></script>
+<script th:src="@{/redesign/assets/js/integrated/login.js}"></script>
+</body>
+</html>

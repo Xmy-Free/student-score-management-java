@@ -30,7 +30,7 @@ public class SpringmvcConfig implements WebMvcConfigurer {
 
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
-        registry.addInterceptor(new LoginInterceptor()).addPathPatterns("/**").excludePathPatterns("/","/system/login","/system/checkCode","/easyui/**","/h-ui/**","/css/**","/js/**","/vendor/**","/upload/**","/api/**");
+        registry.addInterceptor(new LoginInterceptor()).addPathPatterns("/**").excludePathPatterns("/","/system/login","/system/checkCode","/easyui/**","/h-ui/**","/css/**","/js/**","/vendor/**","/upload/**","/api/**","/redesign/**");
         registry.addInterceptor(new LegacyAuthInterceptor()).addPathPatterns("/**").excludePathPatterns("/","/system/login","/system/checkCode","/easyui/**","/h-ui/**","/css/**","/js/**","/vendor/**","/upload/**","/api/**");
     }
 }

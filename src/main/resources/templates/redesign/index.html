@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{redesign/fragments/shell :: head('工作台')}"></head>
+<body class="app-body" data-page="dashboard"
+      th:attr="data-role=${role},data-student=${isStudent},data-admin=${isAdmin},data-name=${userName}">
+<a class="skip-link" href="#mainContent">跳到主要内容</a>
+
+<div class="app-shell">
+  <aside th:replace="~{redesign/fragments/shell :: sidebar}"></aside>
+  <div class="app-main">
+    <header th:replace="~{redesign/fragments/shell :: topbar}"></header>
+
+    <main class="page" id="mainContent">
+      <div class="page-head">
+        <div>
+          <h1 class="page-title" id="greetTitle" th:text="'欢迎回来，' + ${userName}">欢迎回来</h1>
+          <p class="page-subtitle"><span id="todayText">今天</span><span aria-hidden="true"> · </span><span id="dashSubtitle" th:text="${pageSubtitle}">教学运行数据一览</span></p>
+        </div>
+        <div class="page-actions" th:if="${isStaff}">
+          <a class="btn btn-secondary" th:href="@{/redesign/students(action='add')}">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+            新增学生
+          </a>
+          <a class="btn btn-primary" th:href="@{/redesign/scores(action='add')}">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V4.5"/><path d="M4 20h16"/><rect x="7.6" y="12.2" width="3" height="4.8" rx="0.8"/><rect x="13.2" y="7.6" width="3" height="9.4" rx="0.8"/></svg>
+            录入成绩
+          </a>
+        </div>
+      </div>
+
+      <div class="panel load-error" id="dashError" hidden>
+        <div class="empty-state">
+          <span class="empty-state-icon" aria-hidden="true">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4.2 21 19.8H3Z"/><path d="M12 10v4.2M12 17.1h.01"/></svg>
+          </span>
+          <p class="empty-state-title">数据加载失败</p>
+          <p class="empty-state-desc" id="dashErrorText">请检查网络连接后重试。</p>
+          <button class="btn btn-secondary" type="button" id="dashRetry">重新加载</button>
+        </div>
+      </div>
+
+      <div class="kpi-grid" id="kpiGrid" aria-label="关键指标" aria-busy="true">
+        <div class="kpi kpi--lead">
+          <span class="kpi-label" th:text="${isStudent} ? '我的成绩数' : '学生总数'">学生总数</span>
+          <span class="kpi-value"><span class="skeleton skeleton-line" style="width:64px;height:24px;"></span></span>
+          <span class="kpi-foot" th:text="${isStudent} ? '已录入成绩记录' : '全校在册学生'">全校在册学生</span>
+        </div>
+        <div class="kpi">
+          <span class="kpi-label" th:text="${isStudent} ? '平均分' : '教师总数'">教师总数</span>
+          <span class="kpi-value"><span class="skeleton skeleton-line" style="width:64px;height:24px;"></span></span>
+          <span class="kpi-foot" th:text="${isStudent} ? '个人成绩平均' : '授课教师'">授课教师</span>
+        </div>
+        <div class="kpi">
+          <span class="kpi-label" th:text="${isStudent} ? '最高分' : '班级总数'">班级总数</span>
+          <span class="kpi-value"><span class="skeleton skeleton-line" style="width:64px;height:24px;"></span></span>
+          <span class="kpi-foot" th:text="${isStudent} ? '个人最好成绩' : '教学班级'">教学班级</span>
+        </div>
+        <div class="kpi">
+          <span class="kpi-label" th:text="${isStudent} ? '及格率' : '课程总数'">课程总数</span>
+          <span class="kpi-value"><span class="skeleton skeleton-line" style="width:64px;height:24px;"></span></span>
+          <span class="kpi-foot" th:text="${isStudent} ? '成绩合格占比' : '开设课程'">开设课程</span>
+        </div>
+      </div>
+
+      <!-- 管理员 / 教师 -->
+      <div id="staffPanels" th:if="${isStaff}">
+        <div class="dash-grid dash-grid--7-5">
+          <section class="panel" aria-labelledby="chartTitle">
+            <div class="panel-head">
+              <div>
+                <h2 class="panel-title" id="chartTitle">班级人数分布</h2>
+                <p class="panel-sub">按学生所属班级聚合</p>
+              </div>
+            </div>
+            <div class="chart-wrap" id="classChart" aria-busy="true">
+              <div class="skeleton" style="display:block;height:280px;border-radius:var(--r-lg);"></div>
+            </div>
+          </section>
+
+          <section class="panel" aria-labelledby="overviewTitle">
+            <div class="panel-head">
+              <div>
+                <h2 class="panel-title" id="overviewTitle">成绩概览</h2>
+                <p class="panel-sub">全部成绩记录聚合</p>
+              </div>
+            </div>
+            <div class="panel-body" id="overviewBody" aria-busy="true">
+              <div class="stat-grid">
+                <div class="stat-cell"><div class="stat-label">平均分</div><div class="stat-value"><span class="skeleton skeleton-line" style="width:72px;height:26px;"></span></div></div>
+                <div class="stat-cell"><div class="stat-label">及格率</div><div class="stat-value"><span class="skeleton skeleton-line" style="width:72px;height:26px;"></span></div></div>
+                <div class="stat-cell"><div class="stat-label">最高分</div><div class="stat-value"><span class="skeleton skeleton-line" style="width:72px;height:26px;"></span></div></div>
+                <div class="stat-cell"><div class="stat-label">最低分</div><div class="stat-value"><span class="skeleton skeleton-line" style="width:72px;height:26px;"></span></div></div>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <div class="dash-grid dash-grid--6-6">
+          <section class="panel" aria-labelledby="rankTitle">
+            <div class="panel-head">
+              <div>
+                <h2 class="panel-title" id="rankTitle">课程平均分排行</h2>
+                <p class="panel-sub">按课程聚合，由高到低 · 前 8 门</p>
+              </div>
+            </div>
+            <div class="panel-body" id="courseRank" aria-busy="true">
+              <div class="stack">
+                <span class="skeleton skeleton-line" style="width:45%"></span>
+                <div class="skeleton" style="display:block;height:6px;border-radius:999px;"></div>
+                <span class="skeleton skeleton-line" style="width:60%;margin-top:10px;"></span>
+                <div class="skeleton" style="display:block;height:6px;border-radius:999px;"></div>
+                <span class="skeleton skeleton-line" style="width:38%;margin-top:10px;"></span>
+                <div class="skeleton" style="display:block;height:6px;border-radius:999px;"></div>
+              </div>
+            </div>
+          </section>
+
+          <section class="panel" aria-labelledby="recentStudentsTitle">
+            <div class="panel-head">
+              <div>
+                <h2 class="panel-title" id="recentStudentsTitle">最近加入学生</h2>
+                <p class="panel-sub">按加入时间倒序 · 最近 5 位</p>
+              </div>
+              <div class="panel-actions">
+                <a class="link-btn" th:href="@{/redesign/students}">查看全部
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg>
+                </a>
+              </div>
+            </div>
+            <div class="panel-body panel-body--flush">
+              <div class="table-scroll" tabindex="0" role="region" aria-label="最近加入学生，可横向滚动">
+                <table class="data-table data-table--recent" aria-label="最近加入学生">
+                  <thead>
+                    <tr><th>姓名</th><th>学号</th><th>班级</th><th>性别</th></tr>
+                  </thead>
+                  <tbody id="recentStudentsBody">
+                    <tr><td colspan="4"><div class="skeleton-row"><span class="skeleton skeleton-line" style="width:120px"></span></div></td></tr>
+                    <tr><td colspan="4"><div class="skeleton-row"><span class="skeleton skeleton-line" style="width:150px"></span></div></td></tr>
+                    <tr><td colspan="4"><div class="skeleton-row"><span class="skeleton skeleton-line" style="width:110px"></span></div></td></tr>
+                  </tbody>
+                </table>
+              </div>
+              <div class="panel-note panel-note--pad" id="recentStudentsNote"></div>
+            </div>
+          </section>
+        </div>
+      </div>
+
+      <!-- 学生 -->
+      <div id="studentPanels" th:if="${isStudent}">
+        <div class="dash-grid dash-grid--5-7">
+          <section class="panel" aria-labelledby="stuOverviewTitle">
+            <div class="panel-head">
+              <div>
+                <h2 class="panel-title" id="stuOverviewTitle">成绩概览</h2>
+                <p class="panel-sub">我的成绩聚合</p>
+              </div>
+            </div>
+            <div class="panel-body" id="stuOverviewBody" aria-busy="true">
+              <div class="stat-grid">
+                <div class="stat-cell"><div class="stat-label">平均分</div><div class="stat-value"><span class="skeleton skeleton-line" style="width:72px;height:26px;"></span></div></div>
+                <div class="stat-cell"><div class="stat-label">及格率</div><div class="stat-value"><span class="skeleton skeleton-line" style="width:72px;height:26px;"></span></div></div>
+                <div class="stat-cell"><div class="stat-label">最高分</div><div class="stat-value"><span class="skeleton skeleton-line" style="width:72px;height:26px;"></span></div></div>
+                <div class="stat-cell"><div class="stat-label">最低分</div><div class="stat-value"><span class="skeleton skeleton-line" style="width:72px;height:26px;"></span></div></div>
+              </div>
+            </div>
+          </section>
+
+          <section class="panel" aria-labelledby="recentScoresTitle">
+            <div class="panel-head">
+              <div>
+                <h2 class="panel-title" id="recentScoresTitle">最近成绩</h2>
+                <p class="panel-sub">按录入时间倒序 · 最近 5 条</p>
+              </div>
+              <div class="panel-actions">
+                <a class="link-btn" th:href="@{/redesign/scores}">查看全部
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg>
+                </a>
+              </div>
+            </div>
+            <div class="panel-body panel-body--flush">
+              <div class="table-scroll" tabindex="0" role="region" aria-label="最近成绩，可横向滚动">
+                <table class="data-table data-table--recent" aria-label="最近成绩">
+                  <thead>
+                    <tr><th>课程</th><th>成绩</th><th>备注</th></tr>
+                  </thead>
+                  <tbody id="recentScoresBody">
+                    <tr><td colspan="3"><div class="skeleton-row"><span class="skeleton skeleton-line" style="width:140px"></span></div></td></tr>
+                    <tr><td colspan="3"><div class="skeleton-row"><span class="skeleton skeleton-line" style="width:170px"></span></div></td></tr>
+                    <tr><td colspan="3"><div class="skeleton-row"><span class="skeleton skeleton-line" style="width:120px"></span></div></td></tr>
+                  </tbody>
+                </table>
+              </div>
+              <div class="panel-note panel-note--pad" id="recentScoresNote"></div>
+            </div>
+          </section>
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
+
+<div th:replace="~{redesign/fragments/shell :: overlay}"></div>
+<div class="toast-root" id="toastRoot" aria-live="polite" aria-atomic="false"></div>
+
+<script th:src="@{/redesign/assets/js/integrated/api.js}"></script>
+<script th:src="@{/redesign/assets/js/integrated/shell.js}"></script>
+<script th:src="@{/redesign/assets/js/integrated/dashboard.js}"></script>
+</body>
+</html>
