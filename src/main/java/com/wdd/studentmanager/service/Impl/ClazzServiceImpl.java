@@ -8,6 +8,7 @@ import com.wdd.studentmanager.mapper.ClazzMapper;
 import com.wdd.studentmanager.service.ClazzService;
 import com.wdd.studentmanager.util.PageBean;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -42,8 +43,13 @@ public class ClazzServiceImpl implements ClazzService {
 
     @Override
     public int addClazz(Clazz clazz) {
+        normalizeAndCheckName(clazz, null);
         checkCollegeAndHeadTeacher(clazz);
-        return clazzMapper.addClazz(clazz);
+        try {
+            return clazzMapper.addClazz(clazz);
+        } catch (DuplicateKeyException ex) {
+            throw duplicateConflict(ex);
+        }
     }
 
     @Override
@@ -54,13 +60,50 @@ public class ClazzServiceImpl implements ClazzService {
 
     @Override
     public int editClazz(Clazz clazz) {
+        normalizeAndCheckName(clazz, clazz.getId());
         checkCollegeAndHeadTeacher(clazz);
-        return clazzMapper.editClazz(clazz);
+        try {
+            return clazzMapper.editClazz(clazz);
+        } catch (DuplicateKeyException ex) {
+            throw duplicateConflict(ex);
+        }
     }
 
     @Override
     public Clazz findByName(String clazzName) {
         return clazzMapper.findByName(clazzName);
+    }
+
+    /**
+     * 去除名称首尾空格并做唯一性预检，更新时排除自身。
+     */
+    private void normalizeAndCheckName(Clazz clazz, Integer excludeId) {
+        String name = clazz.getName() == null ? "" : clazz.getName().trim();
+        if (name.isEmpty()) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "班级名称不能为空");
+        }
+        clazz.setName(name);
+        if (clazz.getInfo() != null) {
+            clazz.setInfo(clazz.getInfo().trim());
+        }
+        Clazz sameName = clazzMapper.findByName(name);
+        if (sameName != null && (excludeId == null || !excludeId.equals(sameName.getId()))) {
+            throw new BusinessException(ErrorCode.CONFLICT, "班级名称已存在");
+        }
+    }
+
+    /**
+     * 并发写入时由数据库唯一键兜底，把异常翻译成可读提示。
+     */
+    private BusinessException duplicateConflict(DuplicateKeyException ex) {
+        String message = ex.getMessage() == null ? "" : ex.getMessage();
+        if (message.contains("uk_clazz_head_teacher")) {
+            return new BusinessException(ErrorCode.CONFLICT, "该教师已担任其他班级的班主任");
+        }
+        if (message.contains("uk_clazz_name")) {
+            return new BusinessException(ErrorCode.CONFLICT, "班级名称已存在");
+        }
+        return new BusinessException(ErrorCode.CONFLICT, "班级数据冲突，请刷新后重试");
     }
 
     /**

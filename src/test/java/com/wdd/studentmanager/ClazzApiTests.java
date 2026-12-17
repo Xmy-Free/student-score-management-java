@@ -278,6 +278,38 @@ class ClazzApiTests {
                 .andExpect(jsonPath("$.data.size").value(100));
     }
 
+    @Test
+    @DisplayName("旧版页面新增或修改为重名时返回可读提示")
+    void legacyDuplicateNameReturnsReadableMessage() throws Exception {
+        MockHttpSession admin = login("admin", "123456", "1");
+        String suffix = suffix();
+        String firstName = "旧版重名甲" + suffix;
+        String secondName = "旧版重名乙" + suffix;
+        createClazz(admin, firstName, 1, null);
+        int secondId = createClazz(admin, secondName, 1, null);
+
+        // 新增重名
+        mockMvc.perform(post("/clazz/addClazz")
+                        .param("name", firstName)
+                        .param("info", "dup")
+                        .param("collegeId", "1")
+                        .session(admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.message").value("班级名称已存在"));
+
+        // 修改为重名
+        mockMvc.perform(post("/clazz/editClazz")
+                        .param("id", String.valueOf(secondId))
+                        .param("name", firstName)
+                        .param("info", "dup")
+                        .param("collegeId", "1")
+                        .session(admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.message").value("班级名称已存在"));
+    }
+
     private Cache cache() {
         Cache cache = cacheManager.getCache(ClazzDetailCache.CACHE_NAME);
         assertNotNull(cache, "clazzDetail 缓存应已创建");
