@@ -106,6 +106,12 @@ public class ScoreController {
     @ResponseBody
     public AjaxResult addScore(Score score){
         AjaxResult ajaxResult = new AjaxResult();
+        String invalid = validateScore(score);
+        if(invalid != null){
+            ajaxResult.setSuccess(false);
+            ajaxResult.setMessage(invalid);
+            return ajaxResult;
+        }
         //判断是否已录入成绩
         if(scoreService.isScore(score)){
             //true为已签到
@@ -135,6 +141,12 @@ public class ScoreController {
     @ResponseBody
     public AjaxResult editScore(Score score){
         AjaxResult ajaxResult = new AjaxResult();
+        String invalid = validateScore(score);
+        if(invalid != null){
+            ajaxResult.setSuccess(false);
+            ajaxResult.setMessage(invalid);
+            return ajaxResult;
+        }
         try {
             int count = scoreService.editScore(score);
             if(count > 0){
@@ -317,6 +329,9 @@ public class ScoreController {
 
     /** 校验成绩与备注的业务约束，合法时返回 null */
     private String validateScore(Score score) {
+        if (score == null || score.getStudentId() == null || score.getCourseId() == null) {
+            return "学生与课程不能为空";
+        }
         double value = score.getScore();
         if (Double.isNaN(value) || value < 0 || value > 100) {
             return "成绩必须在 0 到 100 之间";
