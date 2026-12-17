@@ -102,3 +102,28 @@
 2. 课程接口契约（路径、字段、状态码、权限）向后兼容，前端 `courses.js`/`courses.html` 无需改动。
 3. 新库由 `sql.sql` 直接导入即含 `uk_course_name`；存量库可按迁移脚本平滑升级。
 4. 提交历史按阶段拆分，每条提交信息可读、可回溯。
+
+## 5. 实施记录与验证结果
+
+| 阶段 | 提交 | 内容 |
+|---|---|---|
+| 前置 | `235bdea` | 修复重基后 `TeacherVO` 字段重命名导致的基线编译失败（`getHeadClazzName`） |
+| 计划 | `948cf01` | 本优化计划文档 |
+| 1 | `8e29f57` | 分页边界收敛、`long` 偏移量、越界空页；`CourseApiTests` 基础用例 |
+| 2 | `1d52a4b` | 更新课程事务化，按 `s_selected_course` 实际人数校验容量并回写 `selected_num` |
+| 3 | `ca9a364` | `CourseDetailCache` 统一失效（立即 + afterCommit），接入成绩/学生/教师/旧版学生写路径 |
+| 4 | `1428ba0` | `sql.sql` 增加 `uk_course_name`，Service 兜底 `DuplicateKeyException`，新增迁移脚本 |
+| 5 | `093330b` | 删除课程与教师 force 级联清理 `s_attendance` |
+| 6 | `6cee7d6` | `courseDate`/`info` 规范化；旧版筛选等值匹配、空选课短路、级联删除与缓存失效 |
+| 7 | `cba8982` | 权限矩阵、入参校验 400、资源不存在 404、组合筛选回归测试 |
+
+验证环境：本机隔离 MySQL 9.7（127.0.0.1:3307，库 `sm_course_test`），由更新后的 `sql.sql` 全新建库，测试通过 `SPRING_DATASOURCE_URL` 覆盖数据源，未改动 `application.yml`；test profile 使用 Caffeine 缓存。
+
+验证结果：
+
+- 课程专项：`CourseApiTests` 12/12、`CourseLegacyTests` 4/4 全部通过。
+- 关联回归：`FullCrudTests` 6/6、`ApiIntegrationTests` 21/21、`RedesignControllerTests` 7/7、`StudentmanagerApplicationTests` 15/15、`IteratorTest` 1/1 全部通过。
+- 全量 `mvn test`：共 75 个用例，70 通过；剩余 5 个失败（`ScoreApiTests.scoreValidationBoundaries` 1 个、`ScoreLegacyTests` 4 个）在本次改动前的基线运行中已同样失败，属成绩模块既有问题，未纳入课程模块改动范围。
+- `mvn -DskipTests package`：构建成功，生成 `target/studentmanager-0.0.1-SNAPSHOT.jar`。
+- 存量库升级：执行 `docs/sql/course-optimization-migration.sql`（先按注释自查重名课程，再创建唯一索引并刷新 `selected_num`）。
+- 前端未改动：`courses.html`、`courses.js` 与 `templates/course/courseList.html` 的现有调用与响应结构保持兼容。
