@@ -52,6 +52,7 @@ public class ClazzApiServiceImpl implements ClazzApiService {
         String name = request.getName().trim();
         ensureNameAvailable(name, null);
         ensureHeadTeacherExists(request.getHeadTeacherId());
+        ensureHeadTeacherAvailable(request.getHeadTeacherId(), null);
         ClazzVO clazz = new ClazzVO();
         clazz.setName(name);
         clazz.setInfo(request.getInfo());
@@ -68,6 +69,7 @@ public class ClazzApiServiceImpl implements ClazzApiService {
         String name = request.getName().trim();
         ensureNameAvailable(name, id);
         ensureHeadTeacherExists(request.getHeadTeacherId());
+        ensureHeadTeacherAvailable(request.getHeadTeacherId(), id);
         clazzApiMapper.updateClazz(id, name, request.getInfo(), request.getHeadTeacherId());
         return clazzApiMapper.selectById(id);
     }
@@ -112,6 +114,15 @@ public class ClazzApiServiceImpl implements ClazzApiService {
     private void ensureHeadTeacherExists(Integer headTeacherId) {
         if (headTeacherId != null && clazzApiMapper.countTeacherById(headTeacherId) == 0) {
             throw new BusinessException(ErrorCode.BAD_REQUEST, "班主任不存在");
+        }
+    }
+
+    /**
+     * 班主任与班级是一对一关系：一名教师最多担任一个班级的班主任。
+     */
+    private void ensureHeadTeacherAvailable(Integer headTeacherId, Integer excludeId) {
+        if (headTeacherId != null && clazzApiMapper.countByHeadTeacher(headTeacherId, excludeId) > 0) {
+            throw new BusinessException(ErrorCode.CONFLICT, "该教师已担任其他班级的班主任，一个班级只能有一名班主任");
         }
     }
 }

@@ -378,6 +378,49 @@ class ApiIntegrationTests {
                 .andExpect(jsonPath("$.code").value(403));
     }
 
+    @Test
+    void clazzCreateRejectsTeacherAlreadyHeadingAnotherClazz() throws Exception {
+        MockHttpSession admin = login("admin", "123456", "1");
+
+        Map<String, Object> body = clazzBody("API班主任冲突" + System.nanoTime(), 18);
+        mockMvc.perform(post("/api/classes")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(body))
+                        .session(admin))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value(409));
+    }
+
+    @Test
+    void clazzUpdateKeepsOwnHeadTeacherButRejectsDuplicateAssignment() throws Exception {
+        MockHttpSession admin = login("admin", "123456", "1");
+        String suffix = String.valueOf(System.nanoTime());
+        String firstName = "API班主任戊" + suffix;
+        int firstId = createClazz(admin, firstName);
+
+        mockMvc.perform(put("/api/classes/" + firstId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(clazzBody(firstName, 20)))
+                        .session(admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.headTeacherId").value(20));
+
+        mockMvc.perform(put("/api/classes/" + firstId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(clazzBody(firstName, 20)))
+                        .session(admin))
+                .andExpect(status().isOk());
+
+        String secondName = "API班主任己" + suffix;
+        int secondId = createClazz(admin, secondName);
+        mockMvc.perform(put("/api/classes/" + secondId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(clazzBody(secondName, 20)))
+                        .session(admin))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value(409));
+    }
+
     private Map<String, Object> teacherBody(String username, String title, String education) {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("username", username);
@@ -412,6 +455,12 @@ class ApiIntegrationTests {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("name", name);
         body.put("info", "集成测试班级");
+        return body;
+    }
+
+    private Map<String, Object> clazzBody(String name, Integer headTeacherId) {
+        Map<String, Object> body = clazzBody(name);
+        body.put("headTeacherId", headTeacherId);
         return body;
     }
 

@@ -26,6 +26,9 @@ public interface ClazzApiMapper {
 
     long countTeacherById(@Param("teacherId") Integer teacherId);
 
+    long countByHeadTeacher(@Param("headTeacherId") Integer headTeacherId,
+                            @Param("excludeId") Integer excludeId);
+
     int insertClazz(ClazzVO clazz);
 
     int updateClazz(@Param("id") Integer id,

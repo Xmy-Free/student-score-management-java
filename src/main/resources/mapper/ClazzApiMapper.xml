@@ -73,6 +73,15 @@
         WHERE id = #{teacherId}
     </select>
 
+    <select id="countByHeadTeacher" resultType="long">
+        SELECT COUNT(*)
+        FROM s_clazz
+        WHERE head_teacher_id = #{headTeacherId}
+        <if test="excludeId != null">
+            AND id != #{excludeId}
+        </if>
+    </select>
+
     <insert id="insertClazz" parameterType="com.wdd.studentmanager.api.clazz.vo.ClazzVO"
             useGeneratedKeys="true" keyProperty="id">
         INSERT INTO s_clazz(name, info, head_teacher_id)

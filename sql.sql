@@ -63,7 +63,7 @@ CREATE TABLE `s_clazz` (
   `info` varchar(128) DEFAULT NULL,
   `head_teacher_id` int(5) DEFAULT NULL,
   PRIMARY KEY (`id`),
-  KEY `idx_clazz_head_teacher` (`head_teacher_id`)
+  UNIQUE KEY `uk_clazz_head_teacher` (`head_teacher_id`)
 ) ENGINE=InnoDB AUTO_INCREMENT=6 DEFAULT CHARSET=utf8;
 
 /*Data for the table `s_clazz` */
