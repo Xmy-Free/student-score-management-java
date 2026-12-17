@@ -109,6 +109,18 @@
         WHERE id = #{id}
     </delete>
 
+    <update id="clearHeadTeacher">
+        UPDATE s_clazz
+        SET head_teacher_id = NULL
+        WHERE id = #{clazzId}
+    </update>
+
+    <update id="updateHeadTeacher">
+        UPDATE s_clazz
+        SET head_teacher_id = #{headTeacherId}
+        WHERE id = #{clazzId}
+    </update>
+
     <update id="moveStudents">
         UPDATE s_student
         SET clazz_id = #{targetId}

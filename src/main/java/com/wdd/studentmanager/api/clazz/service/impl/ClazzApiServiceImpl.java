@@ -115,11 +115,23 @@ public class ClazzApiServiceImpl implements ClazzApiService {
         if (sourceId.equals(targetId)) {
             throw new BusinessException(ErrorCode.BAD_REQUEST, "源班级和目标班级不能相同");
         }
-        if (clazzApiMapper.selectById(sourceId) == null) {
+        ClazzVO source = clazzApiMapper.selectById(sourceId);
+        if (source == null) {
             throw new BusinessException(ErrorCode.NOT_FOUND, "源班级不存在");
         }
-        if (clazzApiMapper.selectById(targetId) == null) {
+        ClazzVO target = clazzApiMapper.selectById(targetId);
+        if (target == null) {
             throw new BusinessException(ErrorCode.NOT_FOUND, "目标班级不存在");
+        }
+        // 学生与班主任都挂在学院下，跨学院合并会造成归属错乱
+        if (!source.getCollegeId().equals(target.getCollegeId())) {
+            throw new BusinessException(ErrorCode.CONFLICT, "不同学院的班级不能合并");
+        }
+        // 目标班级没有班主任时，把源班级班主任迁过去；两边都有则保留目标班主任
+        if (source.getHeadTeacherId() != null && target.getHeadTeacherId() == null) {
+            // 先清空源班级，避免 uk_clazz_head_teacher 在迁移瞬间产生唯一键冲突
+            clazzApiMapper.clearHeadTeacher(sourceId);
+            clazzApiMapper.updateHeadTeacher(targetId, source.getHeadTeacherId());
         }
         clazzApiMapper.moveStudents(sourceId, targetId);
         clazzApiMapper.deleteClazz(sourceId);

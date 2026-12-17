@@ -40,6 +40,11 @@ public interface ClazzApiMapper {
 
     int deleteClazz(@Param("id") Integer id);
 
+    int clearHeadTeacher(@Param("clazzId") Integer clazzId);
+
+    int updateHeadTeacher(@Param("clazzId") Integer clazzId,
+                          @Param("headTeacherId") Integer headTeacherId);
+
     int moveStudents(@Param("sourceId") Integer sourceId,
                      @Param("targetId") Integer targetId);
 }
