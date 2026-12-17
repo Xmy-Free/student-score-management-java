@@ -173,29 +173,29 @@ try {
 
   await step('管理员工作台：KPI、图表、概览、排行、最近学生', async () => {
     await page.goto(BASE + '/redesign/index', { waitUntil: 'domcontentloaded' });
-    await page.waitForFunction(() => document.querySelector('[data-kpi="students"]') && document.querySelector('[data-kpi="students"]').textContent === '60', null, { timeout: 10000 });
+    await page.waitForFunction(() => document.querySelector('[data-kpi="students"]') && document.querySelector('[data-kpi="students"]').textContent === '66', null, { timeout: 10000 });
     assert.equal(await page.textContent('[data-kpi="teachers"]'), '12');
     assert.equal(await page.textContent('[data-kpi="classes"]'), '8');
     assert.equal(await page.textContent('[data-kpi="courses"]'), '12');
     assert.equal(await page.locator('.chart-bar').count(), 8);
     assert.equal(await page.locator('.rank-item').count(), 8);
     assert.equal(await page.locator('#recentStudentsBody tr').count(), 5);
-    assert.match(await page.textContent('#overviewBody'), /共 300 条成绩记录/);
+    assert.match(await page.textContent('#overviewBody'), /共 325 条成绩记录/);
   });
 
   let addedStudentId = null;
   await step('学生管理：搜索/筛选、新增校验、新增、编辑、删除', async () => {
     await page.goto(BASE + '/redesign/students', { waitUntil: 'domcontentloaded' });
-    await waitSummary(page, /共 60 条记录/);
+    await waitSummary(page, /共 66 条记录/);
     await page.fill('#searchInput', '张三纷');
     await waitSummary(page, /共 1 条记录/);
     assert.match(await page.textContent('#studentBody'), /张三纷/);
     await page.fill('#searchInput', '');
-    await waitSummary(page, /共 60 条记录/);
+    await waitSummary(page, /共 66 条记录/);
     await page.selectOption('#clazzFilter', { label: '软件一班' });
-    await waitSummary(page, /共 8 条记录/);
+    await waitSummary(page, /共 14 条记录/);
     await page.selectOption('#clazzFilter', '');
-    await waitSummary(page, /共 60 条记录/);
+    await waitSummary(page, /共 66 条记录/);
 
     await clearToasts(page);
     await page.click('#btnAdd');
@@ -216,7 +216,7 @@ try {
     await waitDrawerClosed(page);
     await waitToast(page, 'success', /添加成功/);
     await page.waitForFunction((n) => document.getElementById('studentBody').textContent.indexOf(n) !== -1, names.student, { timeout: 8000 });
-    await waitSummary(page, /共 61 条记录/);
+    await waitSummary(page, /共 67 条记录/);
 
     await page.fill('#searchInput', names.student);
     await waitSummary(page, /共 1 条记录/);
@@ -247,13 +247,27 @@ try {
     await waitSummary(page, /共 0 条记录/);
     assert.equal(await page.locator('#studentBody tr', { hasText: names.student }).count(), 0);
     await page.fill('#searchInput', '');
-    await waitSummary(page, /共 60 条记录/);
+    await waitSummary(page, /共 66 条记录/);
   });
 
-  await step('教师管理：新增、编辑、删除；有授课课程时删除提示后端 409', async () => {
+  await step('教师管理：学院/职称学历校验、筛选、新增、编辑、删除；有授课课程时删除提示 409', async () => {
     await clearToasts(page);
     await page.goto(BASE + '/redesign/teachers', { waitUntil: 'domcontentloaded' });
     await waitSummary(page, /共 12 条记录/);
+    const firstRow = page.locator('#teacherBody tr').first();
+    assert.match(await firstRow.textContent(), /软件学院|计算机学院|数学学院/);
+
+    // 按学院筛选：结果全部属于所选学院，且汇总数与行数一致
+    await page.selectOption('#collegeFilter', { label: '软件学院' });
+    await page.waitForFunction(() => {
+      const rows = Array.from(document.querySelectorAll('#teacherBody tr'));
+      return rows.length > 0 && rows.every(tr => tr.textContent.indexOf('软件学院') !== -1);
+    }, null, { timeout: 8000 });
+    const swCount = await page.locator('#teacherBody tr').count();
+    assert.ok((await page.textContent('#tableSummary')).includes('共 ' + swCount + ' 条记录'), '学院筛选后的汇总数应与行数一致');
+    await page.selectOption('#collegeFilter', '');
+    await waitSummary(page, /共 12 条记录/);
+
     await page.click('#btnAdd');
     await page.waitForSelector('.drawer.is-open');
     await page.click('.drawer [data-act="save"]');
@@ -262,16 +276,28 @@ try {
     await page.fill('#f-password', 'pass1234');
     await page.fill('#f-mobile', '13800005678');
     await page.click('.drawer [data-act="save"]');
+    assert.match(await page.textContent('.drawer [data-field="collegeId"] [data-error]'), /请选择所属学院/);
+    await page.selectOption('#f-collegeId', { label: '软件学院' });
+    await page.selectOption('#f-title', '讲师');
+    await page.selectOption('#f-education', '硕士');
+    await page.click('.drawer [data-act="save"]');
     await waitDrawerClosed(page);
     await waitToast(page, 'success', /添加成功/);
     await waitSummary(page, /共 13 条记录/);
     const row = page.locator('#teacherBody tr', { hasText: names.teacher });
     assert.equal(await row.count(), 1);
+    const rowText = await row.textContent();
+    assert.match(rowText, /软件学院/);
+    assert.match(rowText, /讲师/);
+    assert.match(rowText, /硕士/);
     const teacherId = Number(await row.getAttribute('data-id'));
     created.teacherIds.push(teacherId);
 
     await row.locator('[data-act="edit"]').click();
     await page.waitForSelector('.drawer.is-open');
+    assert.equal(await page.inputValue('#f-collegeId'), '1');
+    assert.equal(await page.inputValue('#f-title'), '讲师');
+    await page.selectOption('#f-education', '博士');
     await page.fill('#f-qq', '87654321');
     await clearToasts(page);
     await page.click('.drawer [data-act="save"]');
@@ -279,7 +305,7 @@ try {
     await waitToast(page, 'success', /修改成功/);
     await page.waitForFunction((n) => {
       const tr = Array.from(document.querySelectorAll('#teacherBody tr')).find(x => x.textContent.indexOf(n) !== -1);
-      return tr && tr.textContent.indexOf('87654321') !== -1;
+      return tr && tr.textContent.indexOf('87654321') !== -1 && tr.textContent.indexOf('博士') !== -1;
     }, names.teacher, { timeout: 8000 });
 
     await clearToasts(page);
@@ -303,35 +329,55 @@ try {
     await waitSummary(page, /共 12 条记录/);
   });
 
-  await step('班级管理：有成员删除被 409 拦截；新增、编辑、删除；重名提示', async () => {
+  await step('班级管理：学院/班主任校验、新增、编辑、删除；有学生删除被 409 拦截；重名提示', async () => {
     await clearToasts(page);
     await page.goto(BASE + '/redesign/classes', { waitUntil: 'domcontentloaded' });
     await waitSummary(page, /共 8 条记录/);
     const first = page.locator('#classBody tr').first();
-    assert.match(await first.textContent(), /软件一班/);
+    assert.match(await first.textContent(), /软件一班[\s\S]*软件学院[\s\S]*夏青松/);
     await first.locator('[data-act="delete"]').click();
     await page.waitForSelector('.modal.is-open');
     await page.click('.modal [data-act="ok"]');
-    await waitToast(page, 'error', /学生或教师/);
+    await waitToast(page, 'error', /无法删除|合并或转移/);
     await waitSummary(page, /共 8 条记录/);
 
     await clearToasts(page);
     await page.click('#btnAdd');
     await page.waitForSelector('.drawer.is-open');
+    await page.click('.drawer [data-act="save"]');
+    assert.match(await page.textContent('.drawer [data-field="name"] [data-error]'), /请输入班级名称/);
     await page.fill('#f-name', names.clazz);
     await page.fill('#f-info', '临时测试班级');
+    await page.click('.drawer [data-act="save"]');
+    assert.match(await page.textContent('.drawer [data-field="collegeId"] [data-error]'), /请选择所属学院/);
+
+    // 班主任候选仅来自同学院且尚未带班的教师（软件学院=陈建国）
+    await page.selectOption('#f-collegeId', { label: '软件学院' });
+    await page.waitForFunction(() => Array.from(document.querySelectorAll('#f-headTeacherId option')).some(o => /陈建国/.test(o.textContent)), null, { timeout: 5000 });
+    const headOptions = await page.locator('#f-headTeacherId option').allTextContents();
+    assert.ok(headOptions.every(o => o === '未指定' || /陈建国/.test(o)), '班主任候选应仅包含本学院未带班教师：' + headOptions.join(','));
+    const headValue = await page.evaluate(() => {
+      const option = Array.from(document.querySelectorAll('#f-headTeacherId option')).find(o => /陈建国/.test(o.textContent));
+      return option ? option.value : '';
+    });
+    assert.ok(headValue, '应能选择本学院未带班教师陈建国');
+    await page.selectOption('#f-headTeacherId', headValue);
     await page.click('.drawer [data-act="save"]');
     await waitDrawerClosed(page);
     await waitToast(page, 'success', /添加成功/);
     await waitSummary(page, /共 9 条记录/);
     const row = page.locator('#classBody tr', { hasText: names.clazz });
     assert.equal(await row.count(), 1);
+    const rowText = await row.textContent();
+    assert.match(rowText, /软件学院/);
+    assert.match(rowText, /陈建国/);
+    assert.match(rowText, /0 人/);
     const clazzId = Number(await row.getAttribute('data-id'));
     created.clazzIds.push(clazzId);
-    assert.match(await row.textContent(), /0 人/);
 
     await row.locator('[data-act="edit"]').click();
     await page.waitForSelector('.drawer.is-open');
+    assert.equal(await page.inputValue('#f-collegeId'), '1');
     await page.fill('#f-info', '临时测试班级（已更新）');
     await clearToasts(page);
     await page.click('.drawer [data-act="save"]');
@@ -354,6 +400,7 @@ try {
     await page.click('#btnAdd');
     await page.waitForSelector('.drawer.is-open');
     await page.fill('#f-name', '软件一班');
+    await page.selectOption('#f-collegeId', { label: '软件学院' });
     await page.click('.drawer [data-act="save"]');
     await waitToast(page, 'error', /已存在|班级名称/);
     assert.equal(await page.locator('.drawer.is-open').count(), 1);
@@ -365,7 +412,7 @@ try {
     await clearToasts(page);
     await page.goto(BASE + '/redesign/courses', { waitUntil: 'domcontentloaded' });
     await waitSummary(page, /共 12 条记录/);
-    assert.match(await page.locator('#courseBody tr').first().textContent(), /25 \/ 50/);
+    assert.match(await page.locator('#courseBody tr').first().textContent(), /27 \/ 50/);
 
     await page.click('#btnAdd');
     await page.waitForSelector('.drawer.is-open');
@@ -415,11 +462,11 @@ try {
     created.studentIds.push(scoreStudentId);
     await clearToasts(page);
     await page.goto(BASE + '/redesign/scores', { waitUntil: 'domcontentloaded' });
-    await waitSummary(page, /共 300 条记录/);
+    await waitSummary(page, /共 325 条记录/);
     await page.selectOption('#filterCourse', '1');
-    await waitSummary(page, /筛选出 25 条记录/);
+    await waitSummary(page, /筛选出 27 条记录/);
     await page.click('#btnReset');
-    await waitSummary(page, /共 300 条记录/);
+    await waitSummary(page, /共 325 条记录/);
 
     await page.click('#btnAdd');
     await page.waitForSelector('.drawer.is-open');
@@ -438,7 +485,7 @@ try {
     await page.click('.drawer [data-act="save"]');
     await waitDrawerClosed(page);
     await waitToast(page, 'success', /添加成功/);
-    await waitSummary(page, /共 301 条记录/);
+    await waitSummary(page, /共 326 条记录/);
     const row = page.locator('#scoreBody tr', { hasText: scoreRemark });
     assert.equal(await row.count(), 1);
     assert.match(await row.textContent(), /88\.5/);
@@ -474,7 +521,7 @@ try {
     await page.waitForSelector('.modal.is-open');
     await page.click('.modal [data-act="ok"]');
     await waitToast(page, 'success', /删除成功/);
-    await waitSummary(page, /共 300 条记录/);
+    await waitSummary(page, /共 325 条记录/);
 
     // Excel 导入（复用 /score/importScore）
     const fixture = path.join(runtimeDir, 'import-' + suffix + '.xlsx');
@@ -505,17 +552,17 @@ try {
     ]);
     assert.match(download.suggestedFilename(), /score_list_sid_.*\.xls$/);
     await page.click('#btnReset');
-    await waitSummary(page, /共 301 条记录/);
+    await waitSummary(page, /共 326 条记录/);
 
     // 清理临时学生（级联删除成绩）
     const del = await api(adminCtx, 'DELETE', '/api/students/' + scoreStudentId);
     assert.equal(del.status, 204);
     created.studentIds = created.studentIds.filter(id => id !== scoreStudentId);
     const check = await api(adminCtx, 'GET', '/api/scores?page=1&size=1');
-    assert.equal(check.body.data.total, 300);
+    assert.equal(check.body.data.total, 325);
   });
 
-  await step('个人中心：三角色资料由服务端渲染（含所属班级）', async () => {
+  await step('个人中心：管理员资料由服务端渲染', async () => {
     await page.goto(BASE + '/redesign/personal', { waitUntil: 'domcontentloaded' });
     assert.match(await page.textContent('#infoGrid'), /用户名[\s\S]*admin[\s\S]*角色[\s\S]*管理员/);
     assert.equal(await page.locator('#infoGrid .info-item').count(), 2);
@@ -523,7 +570,7 @@ try {
 
   /* ================= 2. 临时教师改密流程 ================= */
   await step('修改密码：原密码错误提示 → 正确旧密码提交 → 强制重新登录', async () => {
-    const createdTea = await api(adminCtx, 'POST', '/api/teachers', { username: names.pwdTeacher, password: 'pass1234', clazzId: 1, sex: '女', mobile: '13800002222', qq: '223344', photo: null });
+    const createdTea = await api(adminCtx, 'POST', '/api/teachers', { username: names.pwdTeacher, password: 'pass1234', collegeId: 1, sex: '女', mobile: '13800002222', qq: '223344', title: '讲师', education: '硕士', photo: null });
     assert.equal(createdTea.status, 201);
     const pwdTeacherId = createdTea.body.data.id;
     created.teacherIds.push(pwdTeacherId);
@@ -531,7 +578,9 @@ try {
     const tp = await newPage(tctx);
     await tp.goto(BASE + '/redesign/personal', { waitUntil: 'domcontentloaded' });
     const info = await tp.textContent('#infoGrid');
-    assert.match(info, /所属班级[\s\S]*软件一班/);
+    assert.match(info, /所属学院[\s\S]*软件学院/);
+    assert.match(info, /职称[\s\S]*讲师/);
+    assert.match(info, /学历[\s\S]*硕士/);
     assert.match(info, /学号\/工号[\s\S]*T\d+/);
     await tp.click('#openPassword');
     await tp.waitForSelector('.drawer.is-open');

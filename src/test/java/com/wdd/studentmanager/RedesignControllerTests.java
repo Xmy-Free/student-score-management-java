@@ -202,7 +202,11 @@ class RedesignControllerTests {
         mockMvc.perform(get("/redesign/personal").session(teacher))
                 .andExpect(status().isOk())
                 .andExpect(model().attribute("pageTitle", "个人中心"))
-                .andExpect(content().string(containsString("陈建国")));
+                .andExpect(content().string(containsString("陈建国")))
+                .andExpect(content().string(containsString("所属学院")))
+                .andExpect(content().string(containsString("软件学院")))
+                .andExpect(content().string(containsString("职称")))
+                .andExpect(content().string(containsString("学历")));
     }
 
     @Test

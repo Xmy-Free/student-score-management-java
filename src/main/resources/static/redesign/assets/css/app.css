@@ -737,8 +737,8 @@ table { border-collapse: separate; border-spacing: 0; width: 100%; }
 
 .data-table { width: 100%; font-size: 13.5px; }
 .data-table--students { min-width: 860px; }
-.data-table--teachers { min-width: 880px; }
-.data-table--classes { min-width: 720px; }
+.data-table--teachers { min-width: 1080px; }
+.data-table--classes { min-width: 960px; }
 .data-table--courses { min-width: 860px; }
 .data-table--scores { min-width: 740px; }
 .data-table--recent { min-width: 460px; }
@@ -789,6 +789,7 @@ th.col-num { text-align: right; }
 th.col-actions { text-align: right; }
 
 .cell-strong { font-weight: 500; color: var(--ink-800); }
+.cell-person { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .cell-muted { color: var(--ink-500); }
 .cell-truncate { display: inline-block; max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
 .cell-truncate--wide { max-width: 320px; }

@@ -1,6 +1,7 @@
 # 阶段三衔接记录 · 新版界面接入后端
 
-- 日期：2026-12-17 ｜ 分支：`feat/ui-redesign` ｜ 状态：已接入并通过构建、自动化测试与联调验证
+- 日期：2026-12-17 ｜ 分支：`feat/ui-redesign` ｜ 状态：已接入、对齐远端团队前端变更并通过联调验证
+- 远端同步：`origin/master` 停在 `0f0391e`，本分支已重基到其之上（同步前历史备份在 `backup/pre-remote-sync`），前端比对与字段对齐见 §7。
 - 提交（小步）：
   - `4a50ccb` **C1** 新版界面接入基座（放行配置、`RedesignController`、壳层、登录、工作台、个人中心）
   - `f0e4240` **C2** 学生管理与教师管理接入真实接口与权限显隐
@@ -43,21 +44,22 @@
 | 五模块列表/新增/编辑/删除 | `GET/POST/PUT/DELETE /api/{students,teachers,classes,courses,scores}` | 列表分页/筛选参数与现有接口一致；删除仅管理员；批量删除=串行单条 DELETE 并汇总结果 |
 | 校验 | 与后端 DTO 对齐 | 密码 6–32（编辑留空不改）、手机 11 位或空、QQ ≤18、成绩 0–100、课程最大人数 1–200 且不小于已选人数；字段错误按 `payload.data` 映射到抽屉字段，409 业务冲突（重名、重复录入、班级有成员、教师有授课课程、课程满员调整）以 Toast 展示后端文案；教师有课提示去掉技术字样 `force=true`，不暴露强制删除入口 |
 | 排序与新建后定位 | 列表接口 `ORDER BY id` | 学生/教师/成绩按 `id DESC`，新建后回第 1 页；班级/课程按 `id ASC`，新建后回最后一页并清空筛选 |
-| 班级编辑 | `PUT /api/classes/{id}` | 回传列表返回的 `headTeacherId`，避免置空班主任 |
+| 教师字段（远端新增） | `GET/POST/PUT /api/teachers`、`POST /college/getCollegeList` | 所属学院必填（下拉来自学院接口）；职称（助教/讲师/副教授/教授）与学历（专科/本科/硕士/博士）选填；支持按学院筛选，列表展示班主任班级 |
+| 班级字段（远端新增） | `GET/POST/PUT /api/classes` | 所属学院必填；班主任仅可从同学院且尚未带班教师中选择（一人最多带一个班），编辑时回显并按学院联动；403/409 后端文案原样提示 |
 | 学生/教师编辑 | `PUT /api/{students,teachers}/{id}` | 不传密码（保留原密码）；回传原 `photo` 防止被置空 |
 | 照片（方案 A） | 列表展示 `/upload/imgs/{photo}`，失败/为空回退姓名首字色块 | 新增/编辑抽屉不放上传控件，文案注明「照片沿用旧版页面维护」 |
 | 成绩导入 | 既有 `POST /score/importScore`（`importScore` 文件字段，.xlsx/.xls） | FormData 上传并解析返回的 `<div id="message">` 展示结果，成功后刷新列表 |
 | 成绩导出 | 既有 `GET /score/exportScore?studentId=&courseId=` | 按当前筛选触发下载（.xls） |
 | 修改密码 | 既有 `POST /system/editPassword` | 成功后调用 `/api/auth/logout` 并跳转 `/redesign/login` |
 | 登录页摘录卡 | `ScoreApiService.page` | 真实均分/及格率/最高分 + 课程均分前 5，不再写死数字 |
-| 个人页资料 | `StudentApiService.getById` / `TeacherApiService.detail` | 用 VO 的 `clazzName` 解决旧登录会话对象 `clazz_id` 未映射导致「所属班级」为空的问题（未改全局 MyBatis 配置） |
+| 个人页资料 | `StudentApiService.getById` / `TeacherApiService.detail` | 学生用 VO 的 `clazzName`；教师按远端新字段展示 `collegeName` / `title` / `education` / `headClazzName`（规避旧登录会话对象字段未映射的问题，未改全局 MyBatis 配置） |
 | 全局搜索（管理员/教师） | `/api/students|teachers|classes|courses` | 仅 staff 顶栏出现；按姓名/名称搜索并跳转对应列表 `?q=` |
 
 ## 4. 验证结果
 
 ### 4.1 构建与单测
 
-- `mvn test`：**43 个用例全部通过**（原有 36 个未改动 + 新增 `RedesignControllerTests` 7 个），0 failures / 0 errors / 0 skipped。
+- `mvn test`：**64 个用例，59 通过 / 5 失败**（3 failures + 2 errors）。`RedesignControllerTests` 7/7、`CourseApiTests` 5/5 通过；5 个失败全部来自 `origin/master` 新增的 `ScoreApiTests`（1 个）与 `ScoreLegacyTests`（4 个），在原始 `origin/master` 快照复跑结果完全一致（见 §7.4），与本次 UI 改动无关。
   - 新增测试覆盖：登录页真实验证码渲染与摘录卡真实聚合；`/system/checkCode → /system/login → /redesign/index` 验证码登录链路；8 个路由未登录跳转且 URL 无 `jsessionid`；学生只读与越权重定向；教师可进管理页但无删除/批量删除/全选入口；管理员页面与个人页；静态原型仍可访问；原有 8 个页面路由仍返回 200 且视图未变。
 - `mvn -DskipTests package`：成功产出 `target/studentmanager-0.0.1-SNAPSHOT.jar`。
 
@@ -79,7 +81,7 @@
 
 ### 4.3 响应式与视觉
 
-- `scripts/redesign/shots-integrated.mjs`：登录页 + 管理员 7 页 × 1440/1024/768 + 学生视图 3 页（1440），共 **27 张**写入 `docs/ui/shots/integrated/`；三档宽度**页面级横向溢出 0、console/pageerror 0**。
+- `scripts/redesign/shots-integrated.mjs`：登录页 + 管理员 7 页 × 1440/1024/768 + 学生视图 3 页（1440），共 **27 张**写入 `docs/ui/shots/integrated/`（对齐远端字段后已重新采集）；三档宽度**页面级横向溢出 0、console/pageerror 0**。
 - 1024px 沿用「未手动切换时默认 72px 图标轨」；768px 侧栏转抽屉、筛选条换行、表格面板内滚动、KPI 两列；登录页 ≤900px 上下堆叠、≤640px 表单卡显示品牌。
 - 检测器：`impeccable detect` 扫描 `templates/redesign` + `integrated/*.js` 为 **0 anti-patterns**（10 条 advisory 为 Thymeleaf 片段脱离外部 CSS 的静态扫描误报：`rgb(0,0,0)` 跳到主要内容/品牌名继承色）；`/redesign/login` URL 扫描无发现。
 
@@ -87,10 +89,8 @@
 
 - 本机 3306 端口的 `MySQL97` 服务 root 密码与项目 `application.yml`（root/123456）不一致，且其中没有 `studentmanager` 库。**未改动该实例的数据、账号或项目配置。**
 - 为完成构建与联调，在仓库外 `E:/code/vibe_coding/.runtime/mysql-ledger/` 启动隔离 MySQL 9.7 实例（`127.0.0.1:3307`），通过环境变量 `SPRING_DATASOURCE_URL` 指向它运行测试与应用（`application.yml` 未改）。
-- 临时库导入 `sql.sql` 时做两处仅限本地验证库的适配（`sql.sql` 未改）：
-  1. MySQL 9.7 要求被外键引用的列必须有唯一键，`s_student` / `s_teacher` 的复合主键 `(id, sn)` 在临时库副本中改为 `PRIMARY KEY (id)` + `UNIQUE (sn)`；
-  2. 按 README 与现有测试的账号约定，把临时库中「张三」「李四老师」的密码由 `sql.sql` 的 `111` 设为 `123456`（仓库既有 `sql.sql` 与 README/测试不一致，未改仓库文件）。
-- 在标准 MySQL 8.0（root/123456）环境按 README 启动时无需上述适配，执行 `mvn test` 与 `mvn spring-boot:run` / `java -jar` 即可。
+- 临时库直接导入 `origin/master` 最新 `sql.sql`（无任何 schema/账号适配）：该版本已由团队补上被外键引用列的唯一键，并统一演示账号密码为 `123456`；种子数据为 66 名学生、12 名教师、8 个班级、12 门课程、325 条成绩、3 个学院。
+- 在标准 MySQL 8.0（root/123456）环境按 README 启动时同样无需额外适配，执行 `mvn test` 与 `mvn spring-boot:run` / `java -jar` 即可。
 
 ## 5. 复现命令
 
@@ -117,3 +117,35 @@ node scripts/redesign/shots-integrated.mjs
 3. **密码修改**：前端校验新密码 6–32 位且不等于原密码；后端 `/system/editPassword` 保持原有「校验原密码 + 更新」逻辑未改。
 4. **验证码成功路径**：无头浏览器无法识别图形验证码，浏览器 E2E 用 `/api/auth/login` 注入会话（与仓库既有 `scripts/e2e/e2e.mjs` 一致）；`/system/checkCode → /system/login` 的真实验证码成功登录由 `RedesignControllerTests.captchaLoginEstablishesSessionForRedesign` 覆盖。
 5. **未纳入本次范围**：将 5 个列表页的筛选/分页/选择逻辑抽取为共享模块（当前各页独立脚本，功能与视觉一致）；整合版仅 Chromium 160 实测。
+
+## 7. 远端团队前端变更比对与对齐（2026-12-17）
+
+### 7.1 比对结论
+
+- 远端 `origin/master`（`0f0391e`）相对本分支原基线，只改动了两个原有前端文件：`templates/teacher/teacherList.html`、`templates/clazz/clazzList.html`；`static/css`、`static/js`、`login.html`、`fragments/shell.html` 等其余原有前端与静态资源未变。
+- 后端对应新增：`s_college` 学院基础数据、`/college/getCollegeList`、教师 `collegeId/title/education/headClazzName`、班级 `collegeId/collegeName/headTeacherId/headTeacherName`；`/api/teachers` 筛选参数由 `clazzId` 改为 `collegeId`，`/api/classes` 的 `collegeId` 必填，班主任须同学院且一人一班。
+- 本分支已重基到 `origin/master`，**原有前端零改动**：`git diff origin/master -- src/main/resources/templates/{teacher,clazz,student,course,score,system,login.html,fragments} src/main/resources/static/{css,js}` 为空；队友改过的两个旧页面原样保留。
+- 新版整合页面（`templates/redesign/teachers.html`、`classes.html` 及对应 `integrated/teachers.js`、`classes.js`）此前按旧字段实现，若直接推送会出现「新增教师/班级提示所属学院不能为空」「教师列表班级列全为空」等问题；本次已按远端新字段对齐后再提交。
+
+### 7.2 新版页面对齐内容
+
+| 页面 | 对齐内容 |
+|---|---|
+| 教师管理 | 列表列改为：工号、姓名（含头像/首字色块）、性别、所属学院、职称、学历、班主任班级、电话、QQ、操作；工具栏筛选改为「按学院筛选」（调用 `/api/teachers?collegeId=`）；新增/编辑抽屉增加必填「所属学院」与选填「职称」「学历」下拉，移除旧「所属班级」；编辑保留原 `photo`、展示当前班主任班级提示 |
+| 班级管理 | 列表新增「所属学院」「班主任」两列；新增/编辑抽屉增加必填「所属学院」与选填「班主任」，班主任候选按所选学院联动，仅列出同学院且未带其他班的教师（一人一班）；删除 409 文案按远端「班级下存在学生」提示；保留 `headTeacherId` 编辑回显 |
+| 个人中心 | 教师资料由服务端渲染为：所属学院、职称、学历、班主任班级（不再显示旧的「所属班级」） |
+| 工作台 / 学生 / 课程 / 成绩 | 接口字段未变，不需改动；动态数据随最新种子数据（66 学生 / 325 成绩）展示 |
+
+### 7.3 验证结果（最新 HEAD）
+
+- `node scripts/redesign/e2e-integrated.mjs`：**13 / 13 通过**，console errors 0。覆盖教师学院筛选/必填校验/职称学历新增编辑、班级学院与班主任联动（同学院候选、陈建国）、有学生班级删除 409、成绩导入导出、改密、三角色权限、原 8 个页面回归。
+- `RedesignControllerTests`：**7 / 7 通过**（新增教师个人页「所属学院/职称/学历」断言）；`mvn -DskipTests package` 成功。
+- `scripts/redesign/shots-integrated.mjs`：27 张整合版截图重采集，页面级横向溢出 0、console/pageerror 0；`impeccable detect` 对改动的模板/JS 无 anti-pattern（仅 9 条 Thymeleaf 片段脱 CSS 的 `跳到主要内容` 颜色 advisory 误报）。
+
+### 7.4 已知的非本分支引入问题（原样保留，未擅自修改队友代码）
+
+- `mvn test` 在 `origin/master` 原始快照上即有 5 个失败：`ScoreApiTests.scoreValidationBoundaries`（88.888 三分位未被拦截，DTO 缺 `@Digits`）、`ScoreLegacyTests` 4 个（导出文件名把 `courseId` 写成 `studentId`、导入未捕获 POI 异常、传统 `addScore` 先判重复再校验分数范围等）。已在独立临时目录用 `git archive origin/master` 复跑，失败集合完全一致；本分支未改动团队成绩测试或 `ScoreController`。需要时可单独开修复任务。
+
+### 7.5 并行提交说明
+
+- 同步期间同一分支上另有并行提交的课程模块修复（`235bdea`、`948cf01`、`8e29f57`、`1d52a4b`、`ca9a364`），涉及课程分页/容量/详情缓存与 `RedesignController` 编译修复，已原样保留并随分支一并验证（`CourseApiTests` 5/5 通过）；本次前端对齐提交只包含 `templates/redesign/{teachers,classes}.html`、`integrated/{teachers,classes}.js`、`app.css`、`RedesignControllerTests`、`e2e-integrated.mjs`、截图与本记录。

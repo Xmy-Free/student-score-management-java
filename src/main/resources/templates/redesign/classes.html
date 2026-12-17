@@ -14,7 +14,7 @@
       <div class="page-head">
         <div>
           <h1 class="page-title">班级管理</h1>
-          <p class="page-subtitle">维护班级名称与介绍，班级人数由学生档案自动统计；班级下仍有学生或教师时不可删除。</p>
+          <p class="page-subtitle">维护班级名称、所属学院与班主任，班主任仅可从本学院教师中选择；班级人数由学生档案自动统计，班级下仍有学生时不可删除。</p>
         </div>
         <div class="page-actions">
           <button class="btn btn-primary" id="btnAdd" type="button">
@@ -44,6 +44,8 @@
                 <th class="col-check" th:if="${isAdmin}"><input class="check" id="checkAll" type="checkbox" aria-label="全选当前页班级"></th>
                 <th class="col-num">ID</th>
                 <th>班级名称</th>
+                <th>所属学院</th>
+                <th>班主任</th>
                 <th>班级介绍</th>
                 <th class="col-num">班级人数</th>
                 <th class="col-actions">操作</th>
