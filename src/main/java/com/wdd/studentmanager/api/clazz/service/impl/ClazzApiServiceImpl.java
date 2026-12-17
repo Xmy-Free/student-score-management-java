@@ -17,7 +17,11 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * 班级 REST API 服务实现。
+ * 班级 REST 服务实现。
+ *
+ * <p>班级与学院、教师、学生存在跨表约束，写操作统一在服务层校验：
+ * 名称唯一、学院存在、班主任同学院且一带一；并发冲突由数据库唯一键兜底。
+ * 详情读取使用 clazzDetail 缓存，所有写路径负责失效。</p>
  */
 @Service
 public class ClazzApiServiceImpl implements ClazzApiService {
@@ -36,26 +40,23 @@ public class ClazzApiServiceImpl implements ClazzApiService {
 
     @Override
     public PageResult<ClazzVO> page(int page, int size, String name) {
-        int safePage = page < 1 ? DEFAULT_PAGE : page;
-        int safeSize = size < 1 ? DEFAULT_SIZE : Math.min(size, MAX_SIZE);
-        String keyword = (name == null || name.trim().isEmpty()) ? null : name.trim();
-        // 用 long 计算偏移量，避免超大页码时 int 溢出成负数导致 SQL 报错
-        long offset = (long) (safePage - 1) * safeSize;
+        int currentPage = page < DEFAULT_PAGE ? DEFAULT_PAGE : page;
+        int pageSize = size < 1 ? DEFAULT_SIZE : Math.min(size, MAX_SIZE);
+        String keyword = normalizeKeyword(name);
+
+        // 页码可能被传入 Integer.MAX_VALUE，偏移量必须用 long，避免溢出成负数
+        long offset = (long) (currentPage - 1) * pageSize;
         long total = clazzApiMapper.countPage(keyword);
-        List<ClazzVO> records = total == 0 || offset >= total
+        List<ClazzVO> records = offset >= total
                 ? Collections.emptyList()
-                : clazzApiMapper.selectPage(keyword, offset, safeSize);
-        return new PageResult<>(records, total, safePage, safeSize);
+                : clazzApiMapper.selectPage(keyword, offset, pageSize);
+        return new PageResult<>(records, total, currentPage, pageSize);
     }
 
     @Override
     @Cacheable(cacheNames = ClazzDetailCache.CACHE_NAME, key = "#id")
     public ClazzVO detail(Integer id) {
-        ClazzVO clazz = clazzApiMapper.selectById(id);
-        if (clazz == null) {
-            throw new BusinessException(ErrorCode.NOT_FOUND, "班级不存在");
-        }
-        return clazz;
+        return requireClazz(id, "班级不存在");
     }
 
     @Override
@@ -65,6 +66,7 @@ public class ClazzApiServiceImpl implements ClazzApiService {
         ensureCollegeExists(request.getCollegeId());
         ensureHeadTeacherInCollege(request.getHeadTeacherId(), request.getCollegeId());
         ensureHeadTeacherAvailable(request.getHeadTeacherId(), null);
+
         ClazzVO clazz = new ClazzVO();
         clazz.setName(name);
         clazz.setInfo(request.getInfo());
@@ -73,7 +75,6 @@ public class ClazzApiServiceImpl implements ClazzApiService {
         try {
             clazzApiMapper.insertClazz(clazz);
         } catch (DuplicateKeyException ex) {
-            // 并发创建同名班级时由数据库唯一键兜底
             throw duplicateConflict(ex);
         }
         return clazzApiMapper.selectById(clazz.getId());
@@ -81,18 +82,17 @@ public class ClazzApiServiceImpl implements ClazzApiService {
 
     @Override
     public ClazzVO update(Integer id, ClazzRequest request) {
-        if (clazzApiMapper.selectById(id) == null) {
-            throw new BusinessException(ErrorCode.NOT_FOUND, "班级不存在");
-        }
+        requireClazz(id, "班级不存在");
+
         String name = request.getName().trim();
         ensureNameAvailable(name, id);
         ensureCollegeExists(request.getCollegeId());
         ensureHeadTeacherInCollege(request.getHeadTeacherId(), request.getCollegeId());
         ensureHeadTeacherAvailable(request.getHeadTeacherId(), id);
+
         try {
             clazzApiMapper.updateClazz(id, name, request.getInfo(), request.getCollegeId(), request.getHeadTeacherId());
         } catch (DuplicateKeyException ex) {
-            // 并发修改为同名班级或重复分配班主任时由数据库唯一键兜底
             throw duplicateConflict(ex);
         }
         clazzDetailCache.evict(id);
@@ -101,9 +101,7 @@ public class ClazzApiServiceImpl implements ClazzApiService {
 
     @Override
     public void delete(Integer id) {
-        if (clazzApiMapper.selectById(id) == null) {
-            throw new BusinessException(ErrorCode.NOT_FOUND, "班级不存在");
-        }
+        requireClazz(id, "班级不存在");
         if (clazzApiMapper.countStudents(id) > 0) {
             throw new BusinessException(ErrorCode.CONFLICT, "班级下存在学生，无法删除，请先合并或转移");
         }
@@ -120,43 +118,41 @@ public class ClazzApiServiceImpl implements ClazzApiService {
         if (sourceId.equals(targetId)) {
             throw new BusinessException(ErrorCode.BAD_REQUEST, "源班级和目标班级不能相同");
         }
-        ClazzVO source = clazzApiMapper.selectById(sourceId);
-        if (source == null) {
-            throw new BusinessException(ErrorCode.NOT_FOUND, "源班级不存在");
-        }
-        ClazzVO target = clazzApiMapper.selectById(targetId);
-        if (target == null) {
-            throw new BusinessException(ErrorCode.NOT_FOUND, "目标班级不存在");
-        }
-        // 学生与班主任都挂在学院下，跨学院合并会造成归属错乱
+
+        ClazzVO source = requireClazz(sourceId, "源班级不存在");
+        ClazzVO target = requireClazz(targetId, "目标班级不存在");
         if (!source.getCollegeId().equals(target.getCollegeId())) {
             throw new BusinessException(ErrorCode.CONFLICT, "不同学院的班级不能合并");
         }
-        // 目标班级没有班主任时，把源班级班主任迁过去；两边都有则保留目标班主任
+
+        // 目标班级空位时接收源班主任；两边都有班主任则保留目标班级的
         if (source.getHeadTeacherId() != null && target.getHeadTeacherId() == null) {
-            // 先清空源班级，避免 uk_clazz_head_teacher 在迁移瞬间产生唯一键冲突
+            // 先清空源班级，避免 uk_clazz_head_teacher 在两条 UPDATE 之间冲突
             clazzApiMapper.clearHeadTeacher(sourceId);
             clazzApiMapper.updateHeadTeacher(targetId, source.getHeadTeacherId());
         }
         clazzApiMapper.moveStudents(sourceId, targetId);
         clazzApiMapper.deleteClazz(sourceId);
-        // 源班级已删除、目标班级人数发生变化，两个 key 都要失效
+
+        // 源班级已删除，目标班级人数与班主任可能变化
         clazzDetailCache.evict(sourceId);
         clazzDetailCache.evict(targetId);
     }
 
-    /**
-     * 把数据库唯一键冲突翻译成可读的业务异常，避免并发场景直接暴露 500。
-     */
-    private BusinessException duplicateConflict(DuplicateKeyException ex) {
-        String message = ex.getMessage() == null ? "" : ex.getMessage();
-        if (message.contains("uk_clazz_head_teacher")) {
-            return new BusinessException(ErrorCode.CONFLICT, "该教师已担任其他班级的班主任");
+    private ClazzVO requireClazz(Integer id, String message) {
+        ClazzVO clazz = clazzApiMapper.selectById(id);
+        if (clazz == null) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, message);
         }
-        if (message.contains("uk_clazz_name")) {
-            return new BusinessException(ErrorCode.CONFLICT, "班级名称已存在");
+        return clazz;
+    }
+
+    private String normalizeKeyword(String name) {
+        if (name == null) {
+            return null;
         }
-        return new BusinessException(ErrorCode.CONFLICT, "班级数据冲突，请刷新后重试");
+        String keyword = name.trim();
+        return keyword.isEmpty() ? null : keyword;
     }
 
     private void ensureNameAvailable(String name, Integer excludeId) {
@@ -171,21 +167,29 @@ public class ClazzApiServiceImpl implements ClazzApiService {
         }
     }
 
-    /**
-     * 班主任必须是本班同学院的教师，跨学院不可选。
-     */
     private void ensureHeadTeacherInCollege(Integer headTeacherId, Integer collegeId) {
         if (headTeacherId != null && clazzApiMapper.countTeacherInCollege(headTeacherId, collegeId) == 0) {
             throw new BusinessException(ErrorCode.CONFLICT, "班主任必须与班级属于同一学院");
         }
     }
 
-    /**
-     * 班主任与班级是一对一关系：一名教师最多担任一个班级的班主任。
-     */
     private void ensureHeadTeacherAvailable(Integer headTeacherId, Integer excludeId) {
         if (headTeacherId != null && clazzApiMapper.countByHeadTeacher(headTeacherId, excludeId) > 0) {
             throw new BusinessException(ErrorCode.CONFLICT, "该教师已担任其他班级的班主任，一个班级只能有一名班主任");
         }
+    }
+
+    /**
+     * 并发写入时数据库唯一键会先于业务校验触发，这里翻译成可读提示。
+     */
+    private BusinessException duplicateConflict(DuplicateKeyException ex) {
+        String message = ex.getMessage() == null ? "" : ex.getMessage();
+        if (message.contains("uk_clazz_head_teacher")) {
+            return new BusinessException(ErrorCode.CONFLICT, "该教师已担任其他班级的班主任");
+        }
+        if (message.contains("uk_clazz_name")) {
+            return new BusinessException(ErrorCode.CONFLICT, "班级名称已存在");
+        }
+        return new BusinessException(ErrorCode.CONFLICT, "班级数据冲突，请刷新后重试");
     }
 }

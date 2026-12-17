@@ -23,6 +23,8 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * 班级 REST 接口。
+ *
+ * <p>管理员与教师可查询和维护班级；删除与合并仅管理员可操作。</p>
  */
 @RestController
 @RequestMapping("/api/classes")
@@ -35,6 +37,9 @@ public class ClazzApiController {
         this.clazzApiService = clazzApiService;
     }
 
+    /**
+     * 分页查询班级，支持按名称模糊过滤。
+     */
     @GetMapping
     public ApiResponse<PageResult<ClazzVO>> page(@RequestParam(defaultValue = "1") int page,
                                                  @RequestParam(defaultValue = "10") int size,
@@ -42,23 +47,35 @@ public class ClazzApiController {
         return ApiResponse.success(clazzApiService.page(page, size, name));
     }
 
+    /**
+     * 查询班级详情。
+     */
     @GetMapping("/{id}")
     public ApiResponse<ClazzVO> detail(@PathVariable Integer id) {
         return ApiResponse.success(clazzApiService.detail(id));
     }
 
+    /**
+     * 新增班级，成功返回 201。
+     */
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public ApiResponse<ClazzVO> create(@Valid @RequestBody ClazzRequest request) {
         return ApiResponse.created(clazzApiService.create(request));
     }
 
+    /**
+     * 修改班级。
+     */
     @PutMapping("/{id}")
     public ApiResponse<ClazzVO> update(@PathVariable Integer id,
                                        @Valid @RequestBody ClazzRequest request) {
         return ApiResponse.success(clazzApiService.update(id, request));
     }
 
+    /**
+     * 删除班级，仅管理员，成功返回 204。
+     */
     @DeleteMapping("/{id}")
     @RequireRole({"1"})
     public ResponseEntity<Void> delete(@PathVariable Integer id) {
@@ -66,9 +83,13 @@ public class ClazzApiController {
         return ResponseEntity.noContent().build();
     }
 
+    /**
+     * 合并班级，仅管理员，成功返回 204。
+     */
     @PostMapping("/{id}/merge")
     @RequireRole({"1"})
-    public ResponseEntity<Void> merge(@PathVariable Integer id, @RequestParam Integer targetId) {
+    public ResponseEntity<Void> merge(@PathVariable Integer id,
+                                      @RequestParam Integer targetId) {
         clazzApiService.merge(id, targetId);
         return ResponseEntity.noContent().build();
     }

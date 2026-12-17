@@ -1,7 +1,10 @@
 package com.wdd.studentmanager.api.clazz.vo;
 
 /**
- * 班级视图对象，包含班级人数统计。
+ * 班级出参。
+ *
+ * <p>除 s_clazz 自身字段外，还带出学院名称、班主任姓名和班级人数，
+ * 列表与详情接口共用该结构。</p>
  */
 public class ClazzVO {
 

@@ -2,6 +2,29 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.wdd.studentmanager.mapper.ClazzApiMapper">
 
+    <!-- 列表与详情共用的字段：班级基础信息 + 学院名称 + 班主任姓名 + 学生人数 -->
+    <sql id="clazzColumns">
+        c.id,
+        c.name,
+        c.info,
+        c.college_id AS collegeId,
+        co.name AS collegeName,
+        c.head_teacher_id AS headTeacherId,
+        ht.username AS headTeacherName,
+        COUNT(DISTINCT s.id) AS studentCount
+    </sql>
+
+    <sql id="clazzJoins">
+        FROM s_clazz c
+        LEFT JOIN s_college co ON co.id = c.college_id
+        LEFT JOIN s_student s ON s.clazz_id = c.id
+        LEFT JOIN s_teacher ht ON c.head_teacher_id = ht.id
+    </sql>
+
+    <sql id="clazzGroupBy">
+        GROUP BY c.id, c.name, c.info, c.college_id, co.name, c.head_teacher_id, ht.username
+    </sql>
+
     <sql id="pageWhere">
         <where>
             <if test="name != null and name != ''">
@@ -11,20 +34,11 @@
     </sql>
 
     <select id="selectPage" resultType="com.wdd.studentmanager.api.clazz.vo.ClazzVO">
-        SELECT c.id,
-               c.name,
-               c.info,
-               c.college_id AS collegeId,
-               co.name AS collegeName,
-               c.head_teacher_id AS headTeacherId,
-               ht.username AS headTeacherName,
-               COUNT(DISTINCT s.id) AS studentCount
-        FROM s_clazz c
-        LEFT JOIN s_college co ON co.id = c.college_id
-        LEFT JOIN s_student s ON s.clazz_id = c.id
-        LEFT JOIN s_teacher ht ON c.head_teacher_id = ht.id
+        SELECT
+        <include refid="clazzColumns"/>
+        <include refid="clazzJoins"/>
         <include refid="pageWhere"/>
-        GROUP BY c.id, c.name, c.info, c.college_id, co.name, c.head_teacher_id, ht.username
+        <include refid="clazzGroupBy"/>
         ORDER BY c.id ASC
         LIMIT #{offset}, #{limit}
     </select>
@@ -36,20 +50,11 @@
     </select>
 
     <select id="selectById" resultType="com.wdd.studentmanager.api.clazz.vo.ClazzVO">
-        SELECT c.id,
-               c.name,
-               c.info,
-               c.college_id AS collegeId,
-               co.name AS collegeName,
-               c.head_teacher_id AS headTeacherId,
-               ht.username AS headTeacherName,
-               COUNT(DISTINCT s.id) AS studentCount
-        FROM s_clazz c
-        LEFT JOIN s_college co ON co.id = c.college_id
-        LEFT JOIN s_student s ON s.clazz_id = c.id
-        LEFT JOIN s_teacher ht ON c.head_teacher_id = ht.id
+        SELECT
+        <include refid="clazzColumns"/>
+        <include refid="clazzJoins"/>
         WHERE c.id = #{id}
-        GROUP BY c.id, c.name, c.info, c.college_id, co.name, c.head_teacher_id, ht.username
+        <include refid="clazzGroupBy"/>
     </select>
 
     <select id="countByName" resultType="long">

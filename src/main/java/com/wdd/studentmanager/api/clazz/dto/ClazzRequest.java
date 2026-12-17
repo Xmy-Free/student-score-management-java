@@ -5,7 +5,10 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
 /**
- * 班级创建/更新请求。
+ * 班级新增 / 修改请求。
+ *
+ * <p>字段约束与 s_clazz 表结构保持一致：名称必填且不超过 32 字符，
+ * 简介不超过 128 字符，所属学院必填，班主任可选。</p>
  */
 public class ClazzRequest {
 
@@ -16,14 +19,11 @@ public class ClazzRequest {
     @Size(max = 128, message = "班级简介长度不能超过128")
     private String info;
 
-    /**
-     * 所属学院 id，必填。
-     */
     @NotNull(message = "所属学院不能为空")
     private Integer collegeId;
 
     /**
-     * 班主任教师 id，可选；填写时必须指向本学院已存在的教师。
+     * 班主任教师 id，可选；填写时必须是本学院教师且未带其他班级。
      */
     private Integer headTeacherId;
 

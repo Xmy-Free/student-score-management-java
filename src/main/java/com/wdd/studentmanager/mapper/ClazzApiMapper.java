@@ -6,7 +6,10 @@ import org.apache.ibatis.annotations.Param;
 import java.util.List;
 
 /**
- * 班级 REST API 专用 Mapper，手写 XML 关联统计班级人数。
+ * 班级 REST 模块 Mapper。
+ *
+ * <p>列表与详情使用手写 XML 关联 s_college、s_student、s_teacher，
+ * 一次查询带出学院名称、班主任姓名与班级人数。</p>
  */
 public interface ClazzApiMapper {
 
@@ -18,7 +21,8 @@ public interface ClazzApiMapper {
 
     ClazzVO selectById(@Param("id") Integer id);
 
-    long countByName(@Param("name") String name, @Param("excludeId") Integer excludeId);
+    long countByName(@Param("name") String name,
+                     @Param("excludeId") Integer excludeId);
 
     long countStudents(@Param("clazzId") Integer clazzId);
 
