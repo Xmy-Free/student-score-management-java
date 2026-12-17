@@ -39,6 +39,8 @@ public interface TeacherApiMapper {
 
     int deleteSelectedCourseByTeacherId(@Param("teacherId") int teacherId);
 
+    int deleteAttendanceByTeacherId(@Param("teacherId") int teacherId);
+
     int deleteCoursesByTeacherId(@Param("teacherId") int teacherId);
 
     int deleteTeacherById(@Param("id") int id);

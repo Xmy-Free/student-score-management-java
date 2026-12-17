@@ -115,6 +115,7 @@ public class TeacherApiServiceImpl implements TeacherApiService {
             }
             teacherApiMapper.deleteScoresByTeacherId(id);
             teacherApiMapper.deleteSelectedCourseByTeacherId(id);
+            teacherApiMapper.deleteAttendanceByTeacherId(id);
             teacherApiMapper.deleteCoursesByTeacherId(id);
             courseDetailCache.evictAll();
         }

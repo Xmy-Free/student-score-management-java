@@ -119,6 +119,8 @@ public class CourseApiServiceImpl implements CourseApiService {
         if (courseApiMapper.findById(id) == null) {
             throw new BusinessException(ErrorCode.NOT_FOUND, "课程不存在");
         }
+        // 按外键依赖顺序清理：考勤/成绩/选课均引用 s_course.id
+        courseApiMapper.deleteAttendanceByCourseId(id);
         courseApiMapper.deleteScoresByCourseId(id);
         courseApiMapper.deleteSelectedCoursesByCourseId(id);
         courseApiMapper.deleteCourseById(id);

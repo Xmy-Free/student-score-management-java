@@ -212,6 +212,52 @@ class CourseApiTests {
         assertEquals(Integer.valueOf(1), uniqueIndex, "s_course.name 缺少唯一索引 uk_course_name");
     }
 
+    // ==================== 级联删除 ====================
+
+    @Test
+    @DisplayName("删除课程级联清理考勤、成绩与选课记录")
+    void deleteCourseCascadesAttendanceScoresAndSelections() throws Exception {
+        MockHttpSession admin = login("admin", "123456", "1");
+        int teacherId = firstTeacherId();
+        int id = createCourse(admin, uniqueName("级联删除课"), teacherId, 50);
+        int studentId = jdbcTemplate.queryForObject(
+                "SELECT id FROM s_student ORDER BY id LIMIT 1", Integer.class);
+
+        jdbcTemplate.update("INSERT INTO s_score(student_id, course_id, score, remark) VALUES (?, ?, ?, ?)",
+                studentId, id, 85, "级联删除");
+        jdbcTemplate.update("INSERT INTO s_selected_course(student_id, course_id) VALUES (?, ?)",
+                studentId, id);
+        jdbcTemplate.update("INSERT INTO s_attendance(course_id, student_id, type, date) VALUES (?, ?, ?, ?)",
+                id, studentId, "上午", "2026-12-17");
+
+        mockMvc.perform(delete("/api/courses/" + id).session(admin))
+                .andExpect(status().isNoContent());
+
+        assertEquals(Integer.valueOf(0), countRows("s_score", "course_id", id));
+        assertEquals(Integer.valueOf(0), countRows("s_selected_course", "course_id", id));
+        assertEquals(Integer.valueOf(0), countRows("s_attendance", "course_id", id));
+        assertEquals(Integer.valueOf(0), countRows("s_course", "id", id));
+    }
+
+    @Test
+    @DisplayName("教师 force 级联删除同时清理其课程考勤记录")
+    void teacherForceDeleteCascadesCourseAttendance() throws Exception {
+        MockHttpSession admin = login("admin", "123456", "1");
+        int teacherId = createTeacher(admin, "考勤级联师" + System.nanoTime());
+        int id = createCourse(admin, uniqueName("考勤级联课"), teacherId, 50);
+        int studentId = jdbcTemplate.queryForObject(
+                "SELECT id FROM s_student ORDER BY id LIMIT 1", Integer.class);
+        jdbcTemplate.update("INSERT INTO s_attendance(course_id, student_id, type, date) VALUES (?, ?, ?, ?)",
+                id, studentId, "下午", "2026-12-17");
+
+        mockMvc.perform(delete("/api/teachers/" + teacherId).param("force", "true").session(admin))
+                .andExpect(status().isNoContent());
+
+        assertEquals(Integer.valueOf(0), countRows("s_attendance", "course_id", id));
+        assertEquals(Integer.valueOf(0), countRows("s_course", "id", id));
+        assertEquals(Integer.valueOf(0), countRows("s_teacher", "id", teacherId));
+    }
+
     // ==================== 工具方法 ====================
 
     private MockHttpSession login(String username, String password, String type) throws Exception {
@@ -289,5 +335,10 @@ class CourseApiTests {
 
     private String uniqueName(String prefix) {
         return prefix + System.nanoTime();
+    }
+
+    private Integer countRows(String table, String column, int value) {
+        return jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM " + table + " WHERE " + column + " = ?", Integer.class, value);
     }
 }

@@ -36,5 +36,7 @@ public interface CourseApiMapper {
 
     int deleteScoresByCourseId(@Param("courseId") Integer courseId);
 
+    int deleteAttendanceByCourseId(@Param("courseId") Integer courseId);
+
     int deleteSelectedCoursesByCourseId(@Param("courseId") Integer courseId);
 }
