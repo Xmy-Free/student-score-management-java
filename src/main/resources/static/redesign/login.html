@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>登录 · 学生成绩管理系统</title>
+  <link rel="stylesheet" href="assets/css/app.css">
+</head>
+<body class="auth-body">
+<a class="skip-link" href="#loginForm">跳到登录表单</a>
+
+<div class="auth-layout">
+  <section class="auth-visual" aria-label="系统介绍">
+    <svg class="auth-rules" viewBox="0 0 800 900" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+      <defs>
+        <pattern id="ledgerLines" width="800" height="36" patternUnits="userSpaceOnUse">
+          <line x1="0" y1="35.5" x2="800" y2="35.5" stroke="rgba(255,255,255,0.055)" stroke-width="1"/>
+        </pattern>
+      </defs>
+      <rect width="800" height="900" fill="url(#ledgerLines)"/>
+      <line x1="72" y1="0" x2="72" y2="900" stroke="rgba(165,180,255,0.16)" stroke-width="1"/>
+      <line x1="78" y1="0" x2="78" y2="900" stroke="rgba(165,180,255,0.10)" stroke-width="1"/>
+    </svg>
+
+    <div class="auth-brand">
+      <span class="brand-mark" id="authLogo" aria-hidden="true"></span>
+      <span class="auth-brand-name">StudentManager</span>
+      <span class="auth-brand-divider" aria-hidden="true"></span>
+      <span class="auth-brand-sub">学生成绩管理系统</span>
+    </div>
+
+    <div class="auth-hero">
+      <h1 class="auth-headline">让每一份成绩，<br><span class="auth-headline-accent">清晰可查。</span></h1>
+      <p class="auth-desc">面向教务、教师与学生的成绩管理工作台，统一维护学生、班级、课程与成绩数据，让日常教学管理清晰可查。</p>
+
+      <div class="ledger-card" aria-label="成绩数据摘录">
+        <div class="ledger-head">
+          <span class="ledger-title">2026 春季学期 · 成绩概览</span>
+          <span class="ledger-term">全部课程</span>
+        </div>
+        <div class="ledger-stats">
+          <div>
+            <div class="ledger-stat-label">平均分</div>
+            <div class="ledger-stat-value" id="ledgerAvg">—</div>
+          </div>
+          <div>
+            <div class="ledger-stat-label">及格率</div>
+            <div class="ledger-stat-value" id="ledgerPass">—</div>
+          </div>
+          <div>
+            <div class="ledger-stat-label">最高分</div>
+            <div class="ledger-stat-value" id="ledgerMax">—</div>
+          </div>
+        </div>
+        <div class="ledger-rows" id="ledgerRows"></div>
+        <div class="ledger-foot">
+          <span class="seal" aria-hidden="true">印</span>
+          <span>数据来自教务成绩记录，接入后端后实时聚合</span>
+        </div>
+      </div>
+
+      <ul class="auth-features" aria-label="系统特点">
+        <li><span aria-hidden="true" id="featCheck1"></span>教务数据统一管理</li>
+        <li><span aria-hidden="true" id="featCheck2"></span>成绩数据实时可视</li>
+        <li><span aria-hidden="true" id="featCheck3"></span>多角色安全登录</li>
+      </ul>
+    </div>
+
+    <div class="auth-visual-foot">
+      <span>© 2026 StudentManager</span>
+      <span>教务教学数据平台</span>
+    </div>
+  </section>
+
+  <main class="auth-panel">
+    <div class="auth-card">
+      <div class="auth-card-brand">
+        <span class="brand-mark" id="authLogoSmall" aria-hidden="true"></span>
+        <span class="brand-name">StudentManager</span>
+      </div>
+
+      <h2 class="auth-title">登录</h2>
+      <p class="auth-sub">使用校园账号进入学生成绩管理系统</p>
+
+      <form class="auth-form" id="loginForm" method="post" action="#" novalidate>
+        <div class="role-seg" role="radiogroup" aria-label="选择登录身份">
+          <label class="role-opt" for="role-student">
+            <input id="role-student" type="radio" name="type" value="2" checked>
+            <span>学生</span>
+          </label>
+          <label class="role-opt" for="role-teacher">
+            <input id="role-teacher" type="radio" name="type" value="3">
+            <span>教师</span>
+          </label>
+          <label class="role-opt" for="role-admin">
+            <input id="role-admin" type="radio" name="type" value="1">
+            <span>管理员</span>
+          </label>
+        </div>
+
+        <div class="auth-error" id="loginError" role="alert" aria-live="assertive">
+          <span id="loginErrorIcon" aria-hidden="true"></span>
+          <span id="loginErrorText"></span>
+        </div>
+
+        <div class="auth-field">
+          <label class="auth-field-label" for="username">用户名</label>
+          <div class="input-wrap">
+            <span class="input-icon" aria-hidden="true" id="iconUser"></span>
+            <input class="input" id="username" name="username" type="text" placeholder="请输入用户名" autocomplete="username" spellcheck="false">
+          </div>
+        </div>
+
+        <div class="auth-field">
+          <label class="auth-field-label" for="password">密码</label>
+          <div class="input-wrap">
+            <span class="input-icon" aria-hidden="true" id="iconLock"></span>
+            <input class="input" id="password" name="password" type="password" placeholder="请输入密码" autocomplete="current-password" style="padding-right: 44px;">
+            <button class="icon-btn pwd-toggle" type="button" id="togglePwd" aria-label="显示密码" aria-pressed="false"></button>
+          </div>
+        </div>
+
+        <div class="auth-field">
+          <label class="auth-field-label" for="code">验证码</label>
+          <div class="captcha-row">
+            <div class="input-wrap">
+              <span class="input-icon" aria-hidden="true" id="iconShield"></span>
+              <input class="input" id="code" name="code" type="text" maxlength="4" placeholder="请输入验证码" autocomplete="off" autocapitalize="characters" spellcheck="false">
+            </div>
+            <button class="captcha-btn" type="button" id="captchaBtn" aria-label="验证码，点击刷新" title="点击刷新验证码"></button>
+          </div>
+        </div>
+
+        <button class="btn btn-primary btn-lg auth-submit" id="loginBtn" type="submit">登录</button>
+
+        <div class="auth-meta">
+          <span>如遇登录问题，请联系教务处</span>
+          <span>验证码可点击刷新</span>
+        </div>
+      </form>
+
+      <p class="auth-demo-note">静态原型演示：输入任意账号、密码，并填写右侧验证码即可登录；选择不同身份可查看对应的角色视图。</p>
+      <p class="auth-foot">© 2026 学生成绩管理系统 · 仅限授权用户访问</p>
+    </div>
+  </main>
+</div>
+
+<div class="toast-root" id="toastRoot" aria-live="polite" aria-atomic="false"></div>
+
+<script src="assets/js/data.js"></script>
+<script src="assets/js/app.js"></script>
+<script src="assets/js/login.js"></script>
+</body>
+</html>

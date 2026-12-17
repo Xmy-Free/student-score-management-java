@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>教师管理 · 学生成绩管理系统</title>
+  <link rel="stylesheet" href="assets/css/app.css">
+</head>
+<body class="app-body" data-page="teachers" data-title="教师管理" data-subtitle="维护教师档案与班级归属">
+<a class="skip-link" href="#mainContent">跳到主要内容</a>
+
+<div class="app-shell">
+  <div id="shellSidebar"></div>
+  <div class="app-main">
+    <div id="shellTopbar"></div>
+
+    <main class="page" id="mainContent">
+      <div class="page-head">
+        <div>
+          <h1 class="page-title">教师管理</h1>
+          <p class="page-subtitle">维护教师档案、班级归属与联系方式，支持照片资料与批量操作。</p>
+        </div>
+        <div class="page-actions">
+          <button class="btn btn-primary" id="btnAdd" type="button">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+            新增教师
+          </button>
+        </div>
+      </div>
+
+      <section class="panel list-panel" aria-label="教师列表">
+        <div class="toolbar">
+          <label class="search-field" for="searchInput">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.3"/><path d="m15.8 15.8 4.2 4.2"/></svg>
+            <input class="input" id="searchInput" type="search" placeholder="搜索教师姓名" aria-label="搜索教师姓名" autocomplete="off">
+          </label>
+          <select class="select" id="clazzFilter" aria-label="按班级筛选"></select>
+          <span class="toolbar-spacer"></span>
+          <button class="btn btn-ghost btn-icon" id="btnRefresh" type="button" title="刷新" aria-label="刷新教师列表">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.5 4.8v4.4h-4.4"/></svg>
+          </button>
+          <button class="btn btn-danger-ghost" id="btnBulkDelete" type="button" disabled>批量删除</button>
+        </div>
+
+        <div class="table-scroll" tabindex="0" role="region" aria-label="教师列表，可横向滚动">
+          <table class="data-table data-table--teachers" id="teacherTable" aria-label="教师列表">
+            <thead>
+              <tr>
+                <th class="col-check"><input class="check" id="checkAll" type="checkbox" aria-label="全选当前页教师"></th>
+                <th>工号</th>
+                <th>姓名</th>
+                <th>性别</th>
+                <th>电话</th>
+                <th>QQ</th>
+                <th>所属班级</th>
+                <th>照片</th>
+                <th class="col-actions">操作</th>
+              </tr>
+            </thead>
+            <tbody id="teacherBody"></tbody>
+          </table>
+        </div>
+
+        <div class="pagination-bar">
+          <span class="table-summary" id="tableSummary"></span>
+          <nav class="pagination" id="pager" aria-label="教师列表分页"></nav>
+        </div>
+      </section>
+    </main>
+  </div>
+</div>
+
+<div class="toast-root" id="toastRoot" aria-live="polite" aria-atomic="false"></div>
+
+<script src="assets/js/data.js"></script>
+<script src="assets/js/app.js"></script>
+<script src="assets/js/teachers.js"></script>
+</body>
+</html>

@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>工作台 · 学生成绩管理系统</title>
+  <link rel="stylesheet" href="assets/css/app.css">
+</head>
+<body class="app-body" data-page="dashboard" data-title="工作台" data-subtitle="教学运行数据一览">
+<a class="skip-link" href="#mainContent">跳到主要内容</a>
+
+<div class="app-shell">
+  <div id="shellSidebar"></div>
+  <div class="app-main">
+    <div id="shellTopbar"></div>
+
+    <main class="page" id="mainContent">
+      <div class="page-head">
+        <div>
+          <h1 class="page-title" id="greetTitle">欢迎回来</h1>
+          <p class="page-subtitle"><span id="todayText">今天</span><span aria-hidden="true"> · </span><span id="dashSubtitle">教学运行数据一览</span></p>
+        </div>
+        <div class="page-actions" id="dashActions">
+          <a class="btn btn-secondary" href="students.html?action=add" id="actionAddStudent">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+            新增学生
+          </a>
+          <a class="btn btn-primary" href="scores.html?action=add" id="actionAddScore">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V4.5"/><path d="M4 20h16"/><rect x="7.6" y="12.2" width="3" height="4.8" rx="0.8"/><rect x="13.2" y="7.6" width="3" height="9.4" rx="0.8"/></svg>
+            录入成绩
+          </a>
+        </div>
+      </div>
+
+      <div class="kpi-grid" id="kpiGrid" aria-label="关键指标"></div>
+
+      <div id="staffPanels">
+        <div class="dash-grid dash-grid--7-5">
+          <section class="panel" aria-labelledby="chartTitle">
+            <div class="panel-head">
+              <div>
+                <h2 class="panel-title" id="chartTitle">班级人数分布</h2>
+                <p class="panel-sub">按学生所属班级聚合</p>
+              </div>
+            </div>
+            <div class="chart-wrap" id="classChart"></div>
+          </section>
+
+          <section class="panel" aria-labelledby="overviewTitle">
+            <div class="panel-head">
+              <div>
+                <h2 class="panel-title" id="overviewTitle">成绩概览</h2>
+                <p class="panel-sub">全部成绩记录聚合</p>
+              </div>
+            </div>
+            <div class="panel-body" id="overviewBody"></div>
+          </section>
+        </div>
+
+        <div class="dash-grid dash-grid--6-6">
+          <section class="panel" aria-labelledby="rankTitle">
+            <div class="panel-head">
+              <div>
+                <h2 class="panel-title" id="rankTitle">课程平均分排行</h2>
+                <p class="panel-sub">按课程聚合，由高到低 · 前 8 门</p>
+              </div>
+            </div>
+            <div class="panel-body" id="courseRank"></div>
+          </section>
+
+          <section class="panel" aria-labelledby="recentStudentsTitle">
+            <div class="panel-head">
+              <div>
+                <h2 class="panel-title" id="recentStudentsTitle">最近加入学生</h2>
+                <p class="panel-sub">按加入时间倒序 · 最近 5 位</p>
+              </div>
+              <div class="panel-actions">
+                <a class="link-btn" href="students.html">查看全部
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg>
+                </a>
+              </div>
+            </div>
+            <div class="panel-body panel-body--flush">
+              <div class="table-scroll" tabindex="0" role="region" aria-label="最近加入学生，可横向滚动">
+                <table class="data-table data-table--recent" aria-label="最近加入学生">
+                  <thead>
+                    <tr><th>姓名</th><th>学号</th><th>班级</th><th>性别</th></tr>
+                  </thead>
+                  <tbody id="recentStudentsBody"></tbody>
+                </table>
+              </div>
+              <div class="panel-note panel-note--pad" id="recentStudentsNote"></div>
+            </div>
+          </section>
+        </div>
+      </div>
+
+      <div id="studentPanels" hidden>
+        <div class="dash-grid dash-grid--5-7">
+          <section class="panel" aria-labelledby="stuOverviewTitle">
+            <div class="panel-head">
+              <div>
+                <h2 class="panel-title" id="stuOverviewTitle">成绩概览</h2>
+                <p class="panel-sub">我的成绩聚合</p>
+              </div>
+            </div>
+            <div class="panel-body" id="stuOverviewBody"></div>
+          </section>
+
+          <section class="panel" aria-labelledby="recentScoresTitle">
+            <div class="panel-head">
+              <div>
+                <h2 class="panel-title" id="recentScoresTitle">最近成绩</h2>
+                <p class="panel-sub">按录入时间倒序 · 最近 5 条</p>
+              </div>
+              <div class="panel-actions">
+                <a class="link-btn" href="scores.html">查看全部
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg>
+                </a>
+              </div>
+            </div>
+            <div class="panel-body panel-body--flush">
+              <div class="table-scroll" tabindex="0" role="region" aria-label="最近成绩，可横向滚动">
+                <table class="data-table data-table--recent" aria-label="最近成绩">
+                  <thead>
+                    <tr><th>课程</th><th>成绩</th><th>备注</th></tr>
+                  </thead>
+                  <tbody id="recentScoresBody"></tbody>
+                </table>
+              </div>
+              <div class="panel-note panel-note--pad" id="recentScoresNote"></div>
+            </div>
+          </section>
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
+
+<div class="toast-root" id="toastRoot" aria-live="polite" aria-atomic="false"></div>
+
+<script src="assets/js/data.js"></script>
+<script src="assets/js/app.js"></script>
+<script src="assets/js/dashboard.js"></script>
+</body>
+</html>
