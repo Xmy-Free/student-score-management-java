@@ -11,6 +11,7 @@ import com.wdd.studentmanager.common.PageResult;
 import com.wdd.studentmanager.domain.Course;
 import com.wdd.studentmanager.mapper.CourseApiMapper;
 import org.springframework.cache.annotation.Cacheable;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -69,7 +70,12 @@ public class CourseApiServiceImpl implements CourseApiService {
         course.setCourseDate(request.getCourseDate());
         course.setMaxNum(request.getMaxNum());
         course.setInfo(request.getInfo());
-        courseApiMapper.insertCourse(course);
+        try {
+            courseApiMapper.insertCourse(course);
+        } catch (DuplicateKeyException ex) {
+            // 并发创建同名课程时由数据库唯一约束兜底
+            throw new BusinessException(ErrorCode.CONFLICT, "课程名称已存在");
+        }
         return courseApiMapper.findById(course.getId());
     }
 
@@ -97,7 +103,12 @@ public class CourseApiServiceImpl implements CourseApiService {
         course.setSelectedNum(actualSelected);
         course.setMaxNum(request.getMaxNum());
         course.setInfo(request.getInfo());
-        courseApiMapper.updateCourse(course);
+        try {
+            courseApiMapper.updateCourse(course);
+        } catch (DuplicateKeyException ex) {
+            // 并发改名撞上其他课程名称时由数据库唯一约束兜底
+            throw new BusinessException(ErrorCode.CONFLICT, "课程名称已存在");
+        }
         courseDetailCache.evict(id);
         return courseApiMapper.findById(id);
     }

@@ -177,6 +177,41 @@ class CourseApiTests {
                 .andExpect(jsonPath("$.code").value(404));
     }
 
+    // ==================== 课程名唯一约束 ====================
+
+    @Test
+    @DisplayName("重名新增/改名返回 409，保留自身原名允许保存，且数据库存在唯一索引兜底")
+    void duplicateNameRejectedOnCreateAndUpdateButSelfRenameAllowed() throws Exception {
+        MockHttpSession admin = login("admin", "123456", "1");
+        int teacherId = firstTeacherId();
+        String nameA = uniqueName("唯一课A");
+        String nameB = uniqueName("唯一课B");
+        createCourse(admin, nameA, teacherId, 50);
+        int idB = createCourse(admin, nameB, teacherId, 50);
+
+        mockMvc.perform(post("/api/courses").contentType(MediaType.APPLICATION_JSON)
+                        .content(json(courseBody(nameA, teacherId, 50))).session(admin))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value(409));
+
+        mockMvc.perform(put("/api/courses/" + idB).contentType(MediaType.APPLICATION_JSON)
+                        .content(json(courseBody(nameA, teacherId, 50))).session(admin))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value(409));
+
+        mockMvc.perform(put("/api/courses/" + idB).contentType(MediaType.APPLICATION_JSON)
+                        .content(json(courseBody(nameB, teacherId, 60))).session(admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.name").value(nameB));
+
+        Integer uniqueIndex = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM information_schema.statistics "
+                        + "WHERE table_schema = DATABASE() AND table_name = 's_course' "
+                        + "AND index_name = 'uk_course_name' AND non_unique = 0",
+                Integer.class);
+        assertEquals(Integer.valueOf(1), uniqueIndex, "s_course.name 缺少唯一索引 uk_course_name");
+    }
+
     // ==================== 工具方法 ====================
 
     private MockHttpSession login(String username, String password, String type) throws Exception {

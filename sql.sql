@@ -102,6 +102,7 @@ CREATE TABLE `s_course` (
   `max_num` int(5) NOT NULL DEFAULT '50',
   `info` varchar(128) DEFAULT NULL,
   PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_course_name` (`name`),
   KEY `course_teacher_foreign` (`teacher_id`),
   CONSTRAINT `course_teacher_foreign` FOREIGN KEY (`teacher_id`) REFERENCES `s_teacher` (`id`)
 ) ENGINE=InnoDB AUTO_INCREMENT=4 DEFAULT CHARSET=utf8;
