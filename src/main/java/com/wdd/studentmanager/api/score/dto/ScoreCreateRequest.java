@@ -2,6 +2,7 @@ package com.wdd.studentmanager.api.score.dto;
 
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
@@ -21,6 +22,7 @@ public class ScoreCreateRequest {
     @NotNull(message = "成绩不能为空")
     @DecimalMin(value = "0", message = "成绩不能小于0")
     @DecimalMax(value = "100", message = "成绩不能大于100")
+    @Digits(integer = 3, fraction = 2, message = "成绩最多保留两位小数")
     private BigDecimal score;
 
     @Size(max = 128, message = "备注长度不能超过128")
