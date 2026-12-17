@@ -1,6 +1,7 @@
 package com.wdd.studentmanager.controller;
 
 import com.wdd.studentmanager.common.BusinessException;
+import com.wdd.studentmanager.common.ClazzDetailCache;
 import com.wdd.studentmanager.domain.Clazz;
 import com.wdd.studentmanager.service.ClazzService;
 import com.wdd.studentmanager.service.StudentService;
@@ -31,6 +32,8 @@ public class ClazzController {
     private ClazzService clazzService;
     @Autowired
     private StudentService studentService;
+    @Autowired
+    private ClazzDetailCache clazzDetailCache;
 
     /**
      * 跳转班级页面
@@ -114,6 +117,10 @@ public class ClazzController {
             }
             int count = clazzService.deleteClazz(data.getIds());
             if(count > 0){
+                // 页面写路径同样要让 REST 详情缓存失效
+                for (Integer id : ids) {
+                    clazzDetailCache.evict(id);
+                }
                 ajaxResult.setSuccess(true);
                 ajaxResult.setMessage("删除成功");
             }else{
@@ -140,6 +147,7 @@ public class ClazzController {
         try {
             int count = clazzService.editClazz(clazz);
             if(count > 0){
+                clazzDetailCache.evict(clazz.getId());
                 ajaxResult.setSuccess(true);
                 ajaxResult.setMessage("修改成功");
             }else{

@@ -235,6 +235,28 @@ class ClazzApiTests {
                 .andExpect(jsonPath("$.code").value(409));
     }
 
+    @Test
+    @DisplayName("旧版页面修改班级后同样驱逐详情缓存")
+    void legacyClazzUpdateEvictsCache() throws Exception {
+        MockHttpSession admin = login("admin", "123456", "1");
+        String suffix = suffix();
+        int id = createClazz(admin, "旧版缓存" + suffix, 1, null);
+
+        mockMvc.perform(get("/api/classes/" + id).session(admin))
+                .andExpect(status().isOk());
+        assertNotNull(cache().get(id));
+
+        mockMvc.perform(post("/clazz/editClazz")
+                        .param("id", String.valueOf(id))
+                        .param("name", "旧版缓存改" + suffix)
+                        .param("info", "legacy")
+                        .param("collegeId", "1")
+                        .session(admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true));
+        assertNull(cache().get(id), "旧版页面写接口也应驱逐 clazzDetail 缓存");
+    }
+
     private Cache cache() {
         Cache cache = cacheManager.getCache(ClazzDetailCache.CACHE_NAME);
         assertNotNull(cache, "clazzDetail 缓存应已创建");

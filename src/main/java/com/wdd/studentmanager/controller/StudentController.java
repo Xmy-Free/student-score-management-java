@@ -1,5 +1,6 @@
 package com.wdd.studentmanager.controller;
 
+import com.wdd.studentmanager.common.ClazzDetailCache;
 import com.wdd.studentmanager.domain.Student;
 import com.wdd.studentmanager.service.ClazzService;
 import com.wdd.studentmanager.service.StudentService;
@@ -29,6 +30,8 @@ public class StudentController {
     private StudentService studentService;
     @Autowired
     private ClazzService clazzService;
+    @Autowired
+    private ClazzDetailCache clazzDetailCache;
 
     /**
      * 跳转学生列表页面
@@ -90,10 +93,14 @@ public class StudentController {
         AjaxResult ajaxResult = new AjaxResult();
         try {
             List<Integer> ids = data.getIds();
+            List<Integer> clazzIds = new ArrayList<>();
             File fileDir = UploadUtil.getImgDirFile();
             for(Integer id : ids){
                 Student byId = studentService.findById(id);
-                if(!StringUtils.isEmpty(byId.getPhoto())){
+                if (byId != null) {
+                    clazzIds.add(byId.getClazzId());
+                }
+                if(byId != null && !StringUtils.isEmpty(byId.getPhoto())){
                     File file = new File(fileDir.getAbsolutePath() + File.separator + byId.getPhoto());
                     if(file != null){
                         file.delete();
@@ -102,6 +109,10 @@ public class StudentController {
             }
             int count = studentService.deleteStudent(ids);
             if(count > 0){
+                // 学生删除后班级人数变化，同步失效详情缓存
+                for (Integer clazzId : clazzIds) {
+                    clazzDetailCache.evict(clazzId);
+                }
                 ajaxResult.setSuccess(true);
                 ajaxResult.setMessage("全部删除成功");
 
@@ -162,6 +173,7 @@ public class StudentController {
         try{
             int count = studentService.addStudent(student);
             if(count > 0){
+                clazzDetailCache.evict(student.getClazzId());
                 ajaxResult.setSuccess(true);
                 ajaxResult.setMessage("保存成功");
             }else{
@@ -188,6 +200,7 @@ public class StudentController {
     @ResponseBody
     public AjaxResult editStudent(@RequestParam(value = "file", required = false) MultipartFile[] files,Student student){
         AjaxResult ajaxResult = new AjaxResult();
+        Student before = studentService.findById(student.getId());
 
         // 存放上传图片的文件夹
         File fileDir = UploadUtil.getImgDirFile();
@@ -225,6 +238,11 @@ public class StudentController {
         try{
             int count = studentService.editStudent(student);
             if(count > 0){
+                // 转班时原班级与新班级的人数都发生变化
+                if (before != null) {
+                    clazzDetailCache.evict(before.getClazzId());
+                }
+                clazzDetailCache.evict(student.getClazzId());
                 ajaxResult.setSuccess(true);
                 ajaxResult.setMessage("修改成功");
             }else{
