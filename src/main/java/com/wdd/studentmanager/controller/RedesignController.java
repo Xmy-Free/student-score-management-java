@@ -131,14 +131,20 @@ public class RedesignController {
                     items.add(infoItem("性别", vo.getSex()));
                     items.add(infoItem("电话", vo.getMobile()));
                     items.add(infoItem("QQ", vo.getQq()));
-                    items.add(infoItem("所属班级", safe(vo.getClazzName())));
+                    items.add(infoItem("所属学院", safe(vo.getCollegeName())));
+                    items.add(infoItem("职称", safe(vo.getTitle())));
+                    items.add(infoItem("学历", safe(vo.getEducation())));
+                    items.add(infoItem("班主任班级", safe(vo.getHeadClazzName())));
                 } else {
                     sn = safe(teacher.getSn());
                     items.add(infoItem("学号/工号", sn));
                     items.add(infoItem("性别", teacher.getSex()));
                     items.add(infoItem("电话", teacher.getMobile()));
                     items.add(infoItem("QQ", teacher.getQq()));
-                    items.add(infoItem("所属班级", ""));
+                    items.add(infoItem("所属学院", ""));
+                    items.add(infoItem("职称", ""));
+                    items.add(infoItem("学历", ""));
+                    items.add(infoItem("班主任班级", ""));
                 }
             }
         }
@@ -202,7 +208,7 @@ public class RedesignController {
         if (isStudent(role)) {
             return redirect(response, "/redesign/index");
         }
-        fillShell(model, session, "teachers", "教师管理", "维护教师档案与班级归属");
+        fillShell(model, session, "teachers", "教师管理", "维护教师档案、学院归属、职称学历与班主任班级");
         return "redesign/teachers";
     }
 
@@ -215,7 +221,7 @@ public class RedesignController {
         if (isStudent(role)) {
             return redirect(response, "/redesign/index");
         }
-        fillShell(model, session, "classes", "班级管理", "维护班级基础信息与学生规模");
+        fillShell(model, session, "classes", "班级管理", "维护班级基础信息、所属学院与班主任");
         return "redesign/classes";
     }
 
