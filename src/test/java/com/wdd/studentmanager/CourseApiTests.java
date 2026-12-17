@@ -212,6 +212,37 @@ class CourseApiTests {
         assertEquals(Integer.valueOf(1), uniqueIndex, "s_course.name 缺少唯一索引 uk_course_name");
     }
 
+    // ==================== 字段规范化 ====================
+
+    @Test
+    @DisplayName("课程名/上课时间/简介去除首尾空白，空白可选字段落库为 null")
+    void optionalFieldsTrimmedAndBlankStoredAsNull() throws Exception {
+        MockHttpSession admin = login("admin", "123456", "1");
+        int teacherId = firstTeacherId();
+        String rawName = uniqueName("规范化课");
+        Map<String, Object> body = courseBody("  " + rawName + "  ", teacherId, 50);
+        body.put("courseDate", "  周一 3-4 节  ");
+        body.put("info", "    ");
+
+        mockMvc.perform(post("/api/courses").contentType(MediaType.APPLICATION_JSON)
+                        .content(json(body)).session(admin))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.name").value(rawName))
+                .andExpect(jsonPath("$.data.courseDate").value("周一 3-4 节"))
+                .andExpect(jsonPath("$.data.info").value(org.hamcrest.Matchers.nullValue()));
+
+        Integer id = jdbcTemplate.queryForObject(
+                "SELECT id FROM s_course WHERE name = ?", Integer.class, rawName);
+        Map<String, Object> updateBody = courseBody(rawName, teacherId, 50);
+        updateBody.put("courseDate", "   ");
+        updateBody.put("info", "  课程简介  ");
+        mockMvc.perform(put("/api/courses/" + id).contentType(MediaType.APPLICATION_JSON)
+                        .content(json(updateBody)).session(admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.courseDate").value(org.hamcrest.Matchers.nullValue()))
+                .andExpect(jsonPath("$.data.info").value("课程简介"));
+    }
+
     // ==================== 级联删除 ====================
 
     @Test

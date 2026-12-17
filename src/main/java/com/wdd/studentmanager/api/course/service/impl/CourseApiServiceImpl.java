@@ -67,9 +67,9 @@ public class CourseApiServiceImpl implements CourseApiService {
         Course course = new Course();
         course.setName(request.getName().trim());
         course.setTeacherId(request.getTeacherId());
-        course.setCourseDate(request.getCourseDate());
+        course.setCourseDate(trimToNull(request.getCourseDate()));
         course.setMaxNum(request.getMaxNum());
-        course.setInfo(request.getInfo());
+        course.setInfo(trimToNull(request.getInfo()));
         try {
             courseApiMapper.insertCourse(course);
         } catch (DuplicateKeyException ex) {
@@ -99,10 +99,10 @@ public class CourseApiServiceImpl implements CourseApiService {
         course.setId(id);
         course.setName(request.getName().trim());
         course.setTeacherId(request.getTeacherId());
-        course.setCourseDate(request.getCourseDate());
+        course.setCourseDate(trimToNull(request.getCourseDate()));
         course.setSelectedNum(actualSelected);
         course.setMaxNum(request.getMaxNum());
-        course.setInfo(request.getInfo());
+        course.setInfo(trimToNull(request.getInfo()));
         try {
             courseApiMapper.updateCourse(course);
         } catch (DuplicateKeyException ex) {
@@ -125,6 +125,14 @@ public class CourseApiServiceImpl implements CourseApiService {
         courseApiMapper.deleteSelectedCoursesByCourseId(id);
         courseApiMapper.deleteCourseById(id);
         courseDetailCache.evict(id);
+    }
+
+    private String trimToNull(String value) {
+        if (value == null) {
+            return null;
+        }
+        String trimmed = value.trim();
+        return trimmed.isEmpty() ? null : trimmed;
     }
 
     private void validateTeacher(Integer teacherId) {

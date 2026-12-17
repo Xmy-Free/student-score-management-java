@@ -22,6 +22,12 @@ public interface CourseMapper {
 
     int deleteCourse(List<Integer> ids);
 
+    int deleteScoresByCourseIds(List<Integer> ids);
+
+    int deleteSelectedCoursesByCourseIds(List<Integer> ids);
+
+    int deleteAttendanceByCourseIds(List<Integer> ids);
+
     int addStudentNum(Integer courseId);
 
     void deleteStudentNum(Integer courseId);
