@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{redesign/fragments/shell :: head(${pageTitle})}"></head>
+<body class="app-body" data-page="scores"
+      th:attr="data-role=${role},data-student=${isStudent},data-admin=${isAdmin},data-name=${userName}">
+<a class="skip-link" href="#mainContent">跳到主要内容</a>
+
+<div class="app-shell">
+  <aside th:replace="~{redesign/fragments/shell :: sidebar}"></aside>
+  <div class="app-main">
+    <header th:replace="~{redesign/fragments/shell :: topbar}"></header>
+
+    <main class="page" id="mainContent">
+      <div class="page-head">
+        <div>
+          <h1 class="page-title" th:text="${isStudent} ? '我的成绩' : '成绩管理'">成绩管理</h1>
+          <p class="page-subtitle" th:text="${isStudent} ? '查看我的课程成绩与备注。' : '按学生与课程筛选成绩记录，支持录入、批量删除与导入导出。'">按学生与课程筛选成绩记录，支持录入、批量删除与导入导出。</p>
+        </div>
+        <div class="page-actions" th:unless="${isStudent}">
+          <button class="btn btn-primary" id="btnAdd" type="button">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+            新增成绩
+          </button>
+        </div>
+      </div>
+
+      <section class="panel list-panel" aria-label="成绩列表">
+        <div class="toolbar">
+          <span class="field-inline" th:unless="${isStudent}">
+            <select class="select" id="filterStudent" aria-label="按学生筛选">
+              <option value="">全部学生</option>
+            </select>
+          </span>
+          <select class="select" id="filterCourse" aria-label="按课程筛选">
+            <option value="">全部课程</option>
+          </select>
+          <button class="btn btn-secondary" id="btnSearch" type="button">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.3"/><path d="m15.8 15.8 4.2 4.2"/></svg>
+            搜索
+          </button>
+          <button class="btn btn-ghost" id="btnReset" type="button">重置</button>
+          <span class="toolbar-spacer"></span>
+          <button class="btn btn-ghost btn-icon" id="btnRefresh" type="button" title="刷新" aria-label="刷新成绩列表">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.5 4.8v4.4h-4.4"/></svg>
+          </button>
+          <button class="btn btn-danger-ghost" id="btnBulkDelete" type="button" disabled th:if="${isAdmin}">批量删除</button>
+          <button class="btn btn-secondary" id="btnImport" type="button" th:unless="${isStudent}">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V5"/><path d="m7.8 8.8 4.2-4.2 4.2 4.2"/><path d="M4.5 19.5h15"/></svg>
+            导入
+          </button>
+          <button class="btn btn-secondary" id="btnExport" type="button" th:unless="${isStudent}">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="m7.8 11.2 4.2 4.2 4.2-4.2"/><path d="M4.5 19.5h15"/></svg>
+            导出
+          </button>
+        </div>
+
+        <div class="table-scroll" tabindex="0" role="region" aria-label="成绩列表，可横向滚动">
+          <table class="data-table data-table--scores" id="scoreTable" aria-label="成绩列表">
+            <thead>
+              <tr>
+                <th class="col-check" th:if="${isAdmin}"><input class="check" id="checkAll" type="checkbox" aria-label="全选当前页成绩"></th>
+                <th th:unless="${isStudent}">学生姓名</th>
+                <th>课程名称</th>
+                <th>成绩</th>
+                <th>备注</th>
+                <th class="col-actions" th:unless="${isStudent}">操作</th>
+              </tr>
+            </thead>
+            <tbody id="scoreBody"></tbody>
+          </table>
+        </div>
+
+        <div class="pagination-bar">
+          <span class="table-summary" id="tableSummary"></span>
+          <nav class="pagination" id="pager" aria-label="成绩列表分页"></nav>
+        </div>
+      </section>
+    </main>
+  </div>
+</div>
+
+<div th:replace="~{redesign/fragments/shell :: overlay}"></div>
+<div class="toast-root" id="toastRoot" aria-live="polite" aria-atomic="false"></div>
+
+<script th:src="@{/redesign/assets/js/integrated/api.js}"></script>
+<script th:src="@{/redesign/assets/js/integrated/shell.js}"></script>
+<script th:src="@{/redesign/assets/js/integrated/scores.js}"></script>
+</body>
+</html>

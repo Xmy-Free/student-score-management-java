@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{redesign/fragments/shell :: head(${pageTitle})}"></head>
+<body class="app-body" data-page="courses"
+      th:attr="data-role=${role},data-student=${isStudent},data-admin=${isAdmin},data-name=${userName}">
+<a class="skip-link" href="#mainContent">跳到主要内容</a>
+
+<div class="app-shell">
+  <aside th:replace="~{redesign/fragments/shell :: sidebar}"></aside>
+  <div class="app-main">
+    <header th:replace="~{redesign/fragments/shell :: topbar}"></header>
+
+    <main class="page" id="mainContent">
+      <div class="page-head">
+        <div>
+          <h1 class="page-title">课程管理</h1>
+          <p class="page-subtitle">维护课程名称、授课教师、上课时间与选课容量；选课进度按已选人数自动计算。</p>
+        </div>
+        <div class="page-actions">
+          <button class="btn btn-primary" id="btnAdd" type="button">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+            新增课程
+          </button>
+        </div>
+      </div>
+
+      <section class="panel list-panel" aria-label="课程列表">
+        <div class="toolbar">
+          <label class="search-field" for="searchInput">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.3"/><path d="m15.8 15.8 4.2 4.2"/></svg>
+            <input class="input" id="searchInput" type="search" placeholder="搜索课程名称" aria-label="搜索课程名称" autocomplete="off">
+          </label>
+          <select class="select" id="teacherFilter" aria-label="按授课教师筛选">
+            <option value="">全部授课教师</option>
+          </select>
+          <span class="toolbar-spacer"></span>
+          <button class="btn btn-ghost btn-icon" id="btnRefresh" type="button" title="刷新" aria-label="刷新课程列表">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.5 4.8v4.4h-4.4"/></svg>
+          </button>
+          <button class="btn btn-danger-ghost" id="btnBulkDelete" type="button" disabled th:if="${isAdmin}">批量删除</button>
+        </div>
+
+        <div class="table-scroll" tabindex="0" role="region" aria-label="课程列表，可横向滚动">
+          <table class="data-table data-table--courses" aria-label="课程列表">
+            <thead>
+              <tr>
+                <th class="col-check" th:if="${isAdmin}"><input class="check" id="checkAll" type="checkbox" aria-label="全选当前页课程"></th>
+                <th>课程名称</th>
+                <th>授课教师</th>
+                <th>上课时间</th>
+                <th>选课进度</th>
+                <th>课程介绍</th>
+                <th class="col-actions">操作</th>
+              </tr>
+            </thead>
+            <tbody id="courseBody"></tbody>
+          </table>
+        </div>
+
+        <div class="pagination-bar">
+          <span class="table-summary" id="tableSummary"></span>
+          <nav class="pagination" id="pager" aria-label="课程列表分页"></nav>
+        </div>
+      </section>
+    </main>
+  </div>
+</div>
+
+<div th:replace="~{redesign/fragments/shell :: overlay}"></div>
+<div class="toast-root" id="toastRoot" aria-live="polite" aria-atomic="false"></div>
+
+<script th:src="@{/redesign/assets/js/integrated/api.js}"></script>
+<script th:src="@{/redesign/assets/js/integrated/shell.js}"></script>
+<script th:src="@{/redesign/assets/js/integrated/courses.js}"></script>
+</body>
+</html>
