@@ -17,7 +17,9 @@ import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
+import static org.hamcrest.Matchers.everyItem;
 import static org.hamcrest.Matchers.hasSize;
+import static org.hamcrest.Matchers.is;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -289,6 +291,157 @@ class CourseApiTests {
         assertEquals(Integer.valueOf(0), countRows("s_teacher", "id", teacherId));
     }
 
+    // ==================== 权限与校验边界 ====================
+
+    @Test
+    @DisplayName("权限矩阵：未登录 401；学生只读；教师可增改不可删；管理员全部放行")
+    void roleMatrixEnforcedOnCourseEndpoints() throws Exception {
+        mockMvc.perform(get("/api/courses"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value(401));
+        mockMvc.perform(get("/api/courses/1"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value(401));
+
+        MockHttpSession student = login("张三纷", "123456", "2");
+        mockMvc.perform(get("/api/courses").session(student)).andExpect(status().isOk());
+        mockMvc.perform(get("/api/courses/1").session(student)).andExpect(status().isOk());
+        mockMvc.perform(post("/api/courses").contentType(MediaType.APPLICATION_JSON)
+                        .content(json(courseBody(uniqueName("学生越权"), firstTeacherId(), 50))).session(student))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value(403));
+        mockMvc.perform(put("/api/courses/1").contentType(MediaType.APPLICATION_JSON)
+                        .content(json(courseBody("学生越权改", firstTeacherId(), 50))).session(student))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(delete("/api/courses/1").session(student))
+                .andExpect(status().isForbidden());
+
+        MockHttpSession teacher = login("张三", "123456", "3");
+        int teacherId = firstTeacherId();
+        String name = uniqueName("教师可管课");
+        mockMvc.perform(get("/api/courses").session(teacher)).andExpect(status().isOk());
+        MvcResult created = mockMvc.perform(post("/api/courses").contentType(MediaType.APPLICATION_JSON)
+                        .content(json(courseBody(name, teacherId, 50))).session(teacher))
+                .andExpect(status().isCreated())
+                .andReturn();
+        int id = dataId(created);
+        mockMvc.perform(put("/api/courses/" + id).contentType(MediaType.APPLICATION_JSON)
+                        .content(json(courseBody(name, teacherId, 60))).session(teacher))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.maxNum").value(60));
+        mockMvc.perform(delete("/api/courses/" + id).session(teacher))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value(403));
+    }
+
+    @Test
+    @DisplayName("请求体校验：必填、长度、人数范围与类型错误均返回 400 字段级错误")
+    void requestValidationRejectsInvalidFields() throws Exception {
+        MockHttpSession admin = login("admin", "123456", "1");
+        int teacherId = firstTeacherId();
+
+        Map<String, Object> blankName = courseBody("   ", teacherId, 50);
+        mockMvc.perform(post("/api/courses").contentType(MediaType.APPLICATION_JSON)
+                        .content(json(blankName)).session(admin))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(400))
+                .andExpect(jsonPath("$.data.name").exists());
+
+        mockMvc.perform(post("/api/courses").contentType(MediaType.APPLICATION_JSON)
+                        .content(json(courseBody(repeat("课", 33), teacherId, 50))).session(admin))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.data.name").exists());
+
+        Map<String, Object> missingTeacher = courseBody(uniqueName("缺教师"), null, 50);
+        missingTeacher.remove("teacherId");
+        mockMvc.perform(post("/api/courses").contentType(MediaType.APPLICATION_JSON)
+                        .content(json(missingTeacher)).session(admin))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.data.teacherId").exists());
+
+        mockMvc.perform(post("/api/courses").contentType(MediaType.APPLICATION_JSON)
+                        .content(json(courseBody(uniqueName("零人课"), teacherId, 0))).session(admin))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.data.maxNum").exists());
+
+        mockMvc.perform(post("/api/courses").contentType(MediaType.APPLICATION_JSON)
+                        .content(json(courseBody(uniqueName("超限课"), teacherId, 201))).session(admin))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.data.maxNum").exists());
+
+        Map<String, Object> longInfo = courseBody(uniqueName("长简介课"), teacherId, 50);
+        longInfo.put("info", repeat("介", 129));
+        mockMvc.perform(post("/api/courses").contentType(MediaType.APPLICATION_JSON)
+                        .content(json(longInfo)).session(admin))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.data.info").exists());
+
+        Map<String, Object> longDate = courseBody(uniqueName("长时间课"), teacherId, 50);
+        longDate.put("courseDate", repeat("时", 33));
+        mockMvc.perform(post("/api/courses").contentType(MediaType.APPLICATION_JSON)
+                        .content(json(longDate)).session(admin))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.data.courseDate").exists());
+
+        Map<String, Object> badType = courseBody(uniqueName("类型错误课"), teacherId, 50);
+        badType.put("teacherId", "abc");
+        mockMvc.perform(post("/api/courses").contentType(MediaType.APPLICATION_JSON)
+                        .content(json(badType)).session(admin))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(400));
+
+        mockMvc.perform(get("/api/courses/abc").session(admin))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(400));
+    }
+
+    @Test
+    @DisplayName("详情/修改/删除不存在课程均返回 404")
+    void missingResourcesReturnNotFound() throws Exception {
+        MockHttpSession admin = login("admin", "123456", "1");
+        int missingId = 99999999;
+        int teacherId = firstTeacherId();
+
+        mockMvc.perform(get("/api/courses/" + missingId).session(admin))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value(404));
+        mockMvc.perform(put("/api/courses/" + missingId).contentType(MediaType.APPLICATION_JSON)
+                        .content(json(courseBody(uniqueName("不存在改"), teacherId, 50))).session(admin))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value(404));
+        mockMvc.perform(delete("/api/courses/" + missingId).session(admin))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value(404));
+    }
+
+    @Test
+    @DisplayName("列表按课程名模糊与授课教师筛选，组合条件无匹配返回空集")
+    void listFiltersByNameAndTeacher() throws Exception {
+        MockHttpSession admin = login("admin", "123456", "1");
+        int teacherId = firstTeacherId();
+        String name = uniqueName("筛选回归课");
+        createCourse(admin, name, teacherId, 50);
+
+        mockMvc.perform(get("/api/courses").param("name", "筛选回归课")
+                        .param("teacherId", String.valueOf(teacherId)).session(admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.total").value(1))
+                .andExpect(jsonPath("$.data.records[0].name").value(name))
+                .andExpect(jsonPath("$.data.records[0].teacherId").value(teacherId));
+
+        mockMvc.perform(get("/api/courses").param("name", name)
+                        .param("teacherId", String.valueOf(teacherId + 99999)).session(admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.total").value(0))
+                .andExpect(jsonPath("$.data.records", hasSize(0)));
+
+        mockMvc.perform(get("/api/courses").param("teacherId", String.valueOf(teacherId))
+                        .param("size", "100").session(admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.total", org.hamcrest.Matchers.greaterThanOrEqualTo(1)))
+                .andExpect(jsonPath("$.data.records[*].teacherId", everyItem(is(teacherId))));
+    }
+
     // ==================== 工具方法 ====================
 
     private MockHttpSession login(String username, String password, String type) throws Exception {
@@ -371,5 +524,13 @@ class CourseApiTests {
     private Integer countRows(String table, String column, int value) {
         return jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM " + table + " WHERE " + column + " = ?", Integer.class, value);
+    }
+
+    private String repeat(String text, int times) {
+        StringBuilder builder = new StringBuilder(text.length() * times);
+        for (int i = 0; i < times; i++) {
+            builder.append(text);
+        }
+        return builder.toString();
     }
 }
