@@ -21,6 +21,7 @@ import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -119,6 +120,119 @@ class ClazzApiTests {
         mockMvc.perform(get("/api/classes/" + clazzId).session(admin))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.headTeacherId").value(teacherId));
+    }
+
+    @Test
+    @DisplayName("合并不同学院的班级返回 409")
+    void mergeRejectsDifferentColleges() throws Exception {
+        MockHttpSession admin = login("admin", "123456", "1");
+        String suffix = suffix();
+        int sourceId = createClazz(admin, "跨院源" + suffix, 1, null);
+        int targetId = createClazz(admin, "跨院目标" + suffix, 3, null);
+
+        mockMvc.perform(post("/api/classes/" + sourceId + "/merge")
+                        .param("targetId", String.valueOf(targetId))
+                        .session(admin))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value(409));
+    }
+
+    @Test
+    @DisplayName("合并时目标班级没有班主任则迁移源班级班主任")
+    void mergeTransfersSourceHeadTeacher() throws Exception {
+        MockHttpSession admin = login("admin", "123456", "1");
+        String suffix = suffix();
+        String teacherName = "迁移班主任" + suffix;
+        int teacherId = createTeacher(admin, teacherName, 1);
+        int sourceId = createClazz(admin, "迁移源" + suffix, 1, teacherId);
+        int targetId = createClazz(admin, "迁移目标" + suffix, 1, null);
+
+        mockMvc.perform(post("/api/classes/" + sourceId + "/merge")
+                        .param("targetId", String.valueOf(targetId))
+                        .session(admin))
+                .andExpect(status().isNoContent());
+
+        mockMvc.perform(get("/api/classes/" + targetId).session(admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.headTeacherId").value(teacherId))
+                .andExpect(jsonPath("$.data.headTeacherName").value(teacherName));
+        mockMvc.perform(get("/api/classes/" + sourceId).session(admin))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    @DisplayName("合并时两边都有班主任则保留目标班主任")
+    void mergeKeepsTargetHeadTeacher() throws Exception {
+        MockHttpSession admin = login("admin", "123456", "1");
+        String suffix = suffix();
+        int sourceTeacherId = createTeacher(admin, "源班主任" + suffix, 1);
+        int targetTeacherId = createTeacher(admin, "目标班主任" + suffix, 1);
+        int sourceId = createClazz(admin, "保留源" + suffix, 1, sourceTeacherId);
+        int targetId = createClazz(admin, "保留目标" + suffix, 1, targetTeacherId);
+
+        mockMvc.perform(post("/api/classes/" + sourceId + "/merge")
+                        .param("targetId", String.valueOf(targetId))
+                        .session(admin))
+                .andExpect(status().isNoContent());
+
+        mockMvc.perform(get("/api/classes/" + targetId).session(admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.headTeacherId").value(targetTeacherId));
+        // 源班主任随源班级一起释放，不再带任何班级
+        mockMvc.perform(get("/api/teachers/" + sourceTeacherId).session(admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.headClazzId").value(nullValue()));
+    }
+
+    @Test
+    @DisplayName("班级接口权限：未登录 401、学生 403、教师删除 403")
+    void permissionMatrix() throws Exception {
+        MockHttpSession admin = login("admin", "123456", "1");
+        int clazzId = createClazz(admin, "权限班级" + suffix(), 1, null);
+
+        mockMvc.perform(get("/api/classes"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value(401));
+
+        MockHttpSession student = login("张三纷", "123456", "2");
+        mockMvc.perform(get("/api/classes").session(student))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value(403));
+
+        MockHttpSession teacher = login("张三", "123456", "3");
+        mockMvc.perform(get("/api/classes").session(teacher))
+                .andExpect(status().isOk());
+        mockMvc.perform(delete("/api/classes/" + clazzId).session(teacher))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value(403));
+    }
+
+    @Test
+    @DisplayName("班级名称为空返回 400 并给出字段级错误")
+    void blankNameReturnsBadRequest() throws Exception {
+        MockHttpSession admin = login("admin", "123456", "1");
+        Map<String, Object> body = clazzBody("   ", 1, null);
+
+        mockMvc.perform(post("/api/classes")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json(body))
+                        .session(admin))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(400))
+                .andExpect(jsonPath("$.data.name").exists());
+    }
+
+    @Test
+    @DisplayName("班级下存在学生时删除返回 409")
+    void deleteClazzWithStudentsReturnsConflict() throws Exception {
+        MockHttpSession admin = login("admin", "123456", "1");
+        String suffix = suffix();
+        int clazzId = createClazz(admin, "有学生班级" + suffix, 1, null);
+        createStudent(admin, "deleteConflictStu" + suffix, clazzId);
+
+        mockMvc.perform(delete("/api/classes/" + clazzId).session(admin))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value(409));
     }
 
     private Cache cache() {
