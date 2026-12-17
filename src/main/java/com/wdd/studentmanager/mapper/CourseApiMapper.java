@@ -26,6 +26,8 @@ public interface CourseApiMapper {
     int countByNameExcludingId(@Param("name") String name,
                                @Param("excludeId") Integer excludeId);
 
+    int countSelectedByCourseId(@Param("courseId") Integer courseId);
+
     int insertCourse(Course course);
 
     int updateCourse(Course course);

@@ -72,6 +72,7 @@ public class CourseApiServiceImpl implements CourseApiService {
     }
 
     @Override
+    @Transactional
     @CacheEvict(cacheNames = "courseDetail", key = "#id")
     public CourseVO update(Integer id, CourseUpdateRequest request) {
         CourseVO current = courseApiMapper.findById(id);
@@ -80,9 +81,11 @@ public class CourseApiServiceImpl implements CourseApiService {
         }
         validateTeacher(request.getTeacherId());
         validateNameUnique(request.getName(), id);
-        if (request.getMaxNum() < current.getSelectedNum()) {
+        // 以选课关系表的实际人数为准，避免冗余 selected_num 漂移导致容量校验失真
+        int actualSelected = courseApiMapper.countSelectedByCourseId(id);
+        if (request.getMaxNum() < actualSelected) {
             throw new BusinessException(ErrorCode.CONFLICT,
-                    "课程最大人数不能小于当前已选人数(" + current.getSelectedNum() + ")");
+                    "课程最大人数不能小于当前已选人数(" + actualSelected + ")");
         }
 
         Course course = new Course();
@@ -90,6 +93,7 @@ public class CourseApiServiceImpl implements CourseApiService {
         course.setName(request.getName().trim());
         course.setTeacherId(request.getTeacherId());
         course.setCourseDate(request.getCourseDate());
+        course.setSelectedNum(actualSelected);
         course.setMaxNum(request.getMaxNum());
         course.setInfo(request.getInfo());
         courseApiMapper.updateCourse(course);

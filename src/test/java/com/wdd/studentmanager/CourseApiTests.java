@@ -18,6 +18,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 import static org.hamcrest.Matchers.hasSize;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -77,6 +78,49 @@ class CourseApiTests {
                 .andExpect(jsonPath("$.code").value(200))
                 .andExpect(jsonPath("$.data.page").value(Integer.MAX_VALUE))
                 .andExpect(jsonPath("$.data.records", hasSize(0)));
+    }
+
+    // ==================== 更新容量与人数一致性 ====================
+
+    @Test
+    @DisplayName("更新课程按实际选课数校验容量，并回写修正冗余 selected_num")
+    void updateUsesActualEnrollmentAndHealsSelectedNum() throws Exception {
+        MockHttpSession admin = login("admin", "123456", "1");
+        int teacherId = firstTeacherId();
+        int id = createCourse(admin, uniqueName("容量校验课"), teacherId, 50);
+        java.util.List<Integer> studentIds = jdbcTemplate.queryForList(
+                "SELECT id FROM s_student ORDER BY id LIMIT 3", Integer.class);
+
+        // 只写选课关系、故意不刷新 selected_num（模拟冗余字段漂移为 0）
+        jdbcTemplate.update("INSERT INTO s_selected_course(student_id, course_id) VALUES (?, ?)",
+                studentIds.get(0), id);
+        jdbcTemplate.update("INSERT INTO s_selected_course(student_id, course_id) VALUES (?, ?)",
+                studentIds.get(1), id);
+
+        // 实际 2 人已选，maxNum=1 必须被拒绝
+        mockMvc.perform(put("/api/courses/" + id).contentType(MediaType.APPLICATION_JSON)
+                        .content(json(courseBody("容量校验课" + id, teacherId, 1))).session(admin))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value(409));
+
+        // 合法更新：selected_num 被修正为实际人数 2
+        mockMvc.perform(put("/api/courses/" + id).contentType(MediaType.APPLICATION_JSON)
+                        .content(json(courseBody("容量校验课" + id, teacherId, 2))).session(admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.selectedNum").value(2));
+        assertEquals(Integer.valueOf(2), jdbcTemplate.queryForObject(
+                "SELECT selected_num FROM s_course WHERE id = ?", Integer.class, id));
+
+        // 冗余值被错误抬高时同样以实际人数为准并自愈
+        jdbcTemplate.update("INSERT INTO s_selected_course(student_id, course_id) VALUES (?, ?)",
+                studentIds.get(2), id);
+        jdbcTemplate.update("UPDATE s_course SET selected_num = 99 WHERE id = ?", id);
+        mockMvc.perform(put("/api/courses/" + id).contentType(MediaType.APPLICATION_JSON)
+                        .content(json(courseBody("容量校验课" + id, teacherId, 3))).session(admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.selectedNum").value(3));
+        assertEquals(Integer.valueOf(3), jdbcTemplate.queryForObject(
+                "SELECT selected_num FROM s_course WHERE id = ?", Integer.class, id));
     }
 
     // ==================== 工具方法 ====================
