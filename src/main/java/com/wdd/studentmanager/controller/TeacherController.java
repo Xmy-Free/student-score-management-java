@@ -43,7 +43,7 @@ public class TeacherController {
      * @param page
      * @param rows
      * @param teacherName
-     * @param clazzid
+     * @param collegeid
      * @param from
      * @param session
      * @return
@@ -53,12 +53,12 @@ public class TeacherController {
     public Object getTeacherList(@RequestParam(value = "page", defaultValue = "1")Integer page,
                                  @RequestParam(value = "rows", defaultValue = "100")Integer rows,
                                  String teacherName,
-                                 @RequestParam(value = "clazzid", defaultValue = "0")String clazzid, String from, HttpSession session){
+                                 @RequestParam(value = "collegeid", defaultValue = "0")String collegeid, String from, HttpSession session){
         Map<String,Object> paramMap = new HashMap();
         paramMap.put("pageno",page);
         paramMap.put("pagesize",rows);
         if(!StringUtils.isEmpty(teacherName))  paramMap.put("username",teacherName);
-        if(!clazzid.equals("0"))  paramMap.put("clazzid",clazzid);
+        if(!collegeid.equals("0"))  paramMap.put("collegeid",collegeid);
 
         //判断是老师还是学生权限
         Teacher teacher = (Teacher) session.getAttribute(Const.TEACHER);
@@ -126,7 +126,12 @@ public class TeacherController {
     public AjaxResult addTeacher(@RequestParam(value = "file", required = false) MultipartFile[] files, Teacher teacher) throws IOException {
 
         AjaxResult ajaxResult = new AjaxResult();
-        teacher.setSn(SnGenerateUtil.generateTeacherSn(teacher.getClazzId()));
+        if(teacher.getCollegeId() <= 0){
+            ajaxResult.setSuccess(false);
+            ajaxResult.setMessage("请选择所属学院");
+            return ajaxResult;
+        }
+        teacher.setSn(SnGenerateUtil.generateTeacherSn(teacher.getCollegeId()));
 
         // 存放上传图片的文件夹
         File fileDir = UploadUtil.getImgDirFile();
@@ -177,6 +182,11 @@ public class TeacherController {
     @ResponseBody
     public AjaxResult editTeacher(@RequestParam(value = "file", required = false) MultipartFile[] files,Teacher teacher){
         AjaxResult ajaxResult = new AjaxResult();
+        if(teacher.getCollegeId() <= 0){
+            ajaxResult.setSuccess(false);
+            ajaxResult.setMessage("请选择所属学院");
+            return ajaxResult;
+        }
 
         // 存放上传图片的文件夹
         File fileDir = UploadUtil.getImgDirFile();

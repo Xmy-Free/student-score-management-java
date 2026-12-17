@@ -22,9 +22,10 @@ public interface ClazzApiMapper {
 
     long countStudents(@Param("clazzId") Integer clazzId);
 
-    long countTeachers(@Param("clazzId") Integer clazzId);
+    long countCollegeById(@Param("collegeId") Integer collegeId);
 
-    long countTeacherById(@Param("teacherId") Integer teacherId);
+    long countTeacherInCollege(@Param("teacherId") Integer teacherId,
+                               @Param("collegeId") Integer collegeId);
 
     long countByHeadTeacher(@Param("headTeacherId") Integer headTeacherId,
                             @Param("excludeId") Integer excludeId);
@@ -34,13 +35,11 @@ public interface ClazzApiMapper {
     int updateClazz(@Param("id") Integer id,
                     @Param("name") String name,
                     @Param("info") String info,
+                    @Param("collegeId") Integer collegeId,
                     @Param("headTeacherId") Integer headTeacherId);
 
     int deleteClazz(@Param("id") Integer id);
 
     int moveStudents(@Param("sourceId") Integer sourceId,
-                     @Param("targetId") Integer targetId);
-
-    int moveTeachers(@Param("sourceId") Integer sourceId,
                      @Param("targetId") Integer targetId);
 }

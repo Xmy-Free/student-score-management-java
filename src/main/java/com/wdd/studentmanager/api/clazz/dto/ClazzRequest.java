@@ -1,6 +1,7 @@
 package com.wdd.studentmanager.api.clazz.dto;
 
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
 /**
@@ -16,7 +17,13 @@ public class ClazzRequest {
     private String info;
 
     /**
-     * 班主任教师 id，可选；填写时必须指向已存在的教师。
+     * 所属学院 id，必填。
+     */
+    @NotNull(message = "所属学院不能为空")
+    private Integer collegeId;
+
+    /**
+     * 班主任教师 id，可选；填写时必须指向本学院已存在的教师。
      */
     private Integer headTeacherId;
 
@@ -34,6 +41,14 @@ public class ClazzRequest {
 
     public void setInfo(String info) {
         this.info = info;
+    }
+
+    public Integer getCollegeId() {
+        return collegeId;
+    }
+
+    public void setCollegeId(Integer collegeId) {
+        this.collegeId = collegeId;
     }
 
     public Integer getHeadTeacherId() {

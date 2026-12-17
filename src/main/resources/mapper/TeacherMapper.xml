@@ -7,7 +7,8 @@
         <result column="sn" property="sn"/>
         <result column="username" property="username"/>
         <result column="password" property="password"/>
-        <result column="clazz_id" property="clazzId"/>
+        <result column="college_id" property="collegeId"/>
+        <result column="college_name" property="collegeName"/>
         <result column="sex" property="sex"/>
         <result column="mobile" property="mobile"/>
         <result column="qq" property="qq"/>
@@ -18,30 +19,31 @@
     </resultMap>
 
     <select id="queryList" resultMap="TeacherInfo" >
-        <!-- 根据条件查询 图书的所有信息 -->
-        SELECT t.*, hc.name AS head_clazz_name
+        <!-- 根据条件查询 教师的所有信息 -->
+        SELECT t.*, co.name AS college_name, hc.name AS head_clazz_name
         from s_teacher t
+        LEFT JOIN s_college co ON co.id = t.college_id
         LEFT JOIN s_clazz hc ON hc.head_teacher_id = t.id
         <where>
             <if test="username!=null"> and t.username LIKE concat("%",#{username},"%") </if>
-            <if test="clazzid!=null"> and t.clazz_id LIKE concat("%",#{clazzid},"%") </if>
+            <if test="collegeid!=null"> and t.college_id = #{collegeid} </if>
             <if test="teacherid!=null"> and t.id = #{teacherid} </if>
         </where>
         limit #{startIndex},#{pagesize}
     </select>
 
     <select id="queryCount" resultType="int" >
-        select count(*) from s_teacher
+        select count(*) from s_teacher t
         <where>
-            <if test="username!=null"> and username LIKE concat("%",#{username},"%") </if>
-            <if test="clazzid!=null"> and clazz_id LIKE concat("%",#{clazzid},"%") </if>
-            <if test="teacherid!=null"> and id = #{teacherid} </if>
+            <if test="username!=null"> and t.username LIKE concat("%",#{username},"%") </if>
+            <if test="collegeid!=null"> and t.college_id = #{collegeid} </if>
+            <if test="teacherid!=null"> and t.id = #{teacherid} </if>
         </where>
     </select>
 
     <insert id="addTeacher" parameterType="Teacher">
-        insert into s_teacher(sn,username,password,clazz_id,sex,mobile,qq,title,education,photo)
-        values(#{sn},#{username},#{password},#{clazzId},#{sex},#{mobile},#{qq},#{title},#{education},#{photo})
+        insert into s_teacher(sn,username,password,college_id,sex,mobile,qq,title,education,photo)
+        values(#{sn},#{username},#{password},#{collegeId},#{sex},#{mobile},#{qq},#{title},#{education},#{photo})
     </insert>
 
     <delete id="deleteTeacher" parameterType="java.util.ArrayList">
@@ -60,8 +62,8 @@
             <if test="username != null">
                 username = #{username},
             </if>
-            <if test="clazzId != null">
-                clazz_id = #{clazzId},
+            <if test="collegeId != null">
+                college_id = #{collegeId},
             </if>
             <if test="sex != null">
                 sex = #{sex},
@@ -87,13 +89,17 @@
     </update>
 
 
-    <select id="findById" parameterType="int" resultType="Teacher">
-        select * from s_teacher where id = #{tid}
+    <select id="findById" parameterType="int" resultMap="TeacherInfo">
+        select t.*, co.name as college_name
+        from s_teacher t left join s_college co on co.id = t.college_id
+        where t.id = #{tid}
     </select>
 
 
-    <select id="findByTeacher" parameterType="Teacher" resultType="Teacher">
-        select * from s_teacher where username = #{username} and password = #{password}
+    <select id="findByTeacher" parameterType="Teacher" resultMap="TeacherInfo">
+        select t.*, co.name as college_name
+        from s_teacher t left join s_college co on co.id = t.college_id
+        where t.username = #{username} and t.password = #{password}
     </select>
 
     <update id="editPswdByTeacher" parameterType="Teacher">

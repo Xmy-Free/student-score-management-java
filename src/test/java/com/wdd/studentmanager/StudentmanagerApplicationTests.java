@@ -209,7 +209,7 @@ public class StudentmanagerApplicationTests {
         String newName = name + "-已修改";
 
         mockMvc.perform(post("/clazz/addClazz").param("name", name).param("info", "自动化测试创建")
-                .session(admin))
+                .param("collegeId", "1").session(admin))
                 .andExpect(jsonPath("$.success").value(true));
 
         Integer id = jdbcTemplate.queryForObject(
@@ -217,7 +217,8 @@ public class StudentmanagerApplicationTests {
         assertNotNull(id);
 
         mockMvc.perform(post("/clazz/editClazz").param("id", String.valueOf(id))
-                .param("name", newName).param("info", "自动化测试修改").session(admin))
+                .param("name", newName).param("info", "自动化测试修改")
+                .param("collegeId", "1").session(admin))
                 .andExpect(jsonPath("$.success").value(true));
 
         mockMvc.perform(post("/clazz/getClazzList").param("clazzName", newName).session(admin))

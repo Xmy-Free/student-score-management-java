@@ -18,8 +18,8 @@ public class TeacherCreateRequest {
     @Size(min = 6, max = 32, message = "密码长度必须为6-32位")
     private String password;
 
-    @NotNull(message = "所属班级不能为空")
-    private Integer clazzId;
+    @NotNull(message = "所属学院不能为空")
+    private Integer collegeId;
 
     @NotBlank(message = "性别不能为空")
     @Pattern(regexp = "男|女", message = "性别只能为男或女")
@@ -55,12 +55,12 @@ public class TeacherCreateRequest {
         this.password = password;
     }
 
-    public Integer getClazzId() {
-        return clazzId;
+    public Integer getCollegeId() {
+        return collegeId;
     }
 
-    public void setClazzId(Integer clazzId) {
-        this.clazzId = clazzId;
+    public void setCollegeId(Integer collegeId) {
+        this.collegeId = collegeId;
     }
 
     public String getSex() {

@@ -10,7 +10,7 @@ import com.wdd.studentmanager.common.PageResult;
  */
 public interface TeacherApiService {
 
-    PageResult<TeacherVO> page(int page, int size, String name, Integer clazzId);
+    PageResult<TeacherVO> page(int page, int size, String name, Integer collegeId);
 
     TeacherVO detail(int id);
 

@@ -11,7 +11,8 @@ public class Teacher {
     private String sn;//学号
     private String username;
     private String password;
-    private int clazzId;
+    private int collegeId;//所属学院
+    private String collegeName;//所属学院名称
     private String sex = "男";
     private String mobile;
     private String qq;
@@ -52,12 +53,20 @@ public class Teacher {
         this.password = password;
     }
 
-    public int getClazzId() {
-        return clazzId;
+    public int getCollegeId() {
+        return collegeId;
     }
 
-    public void setClazzId(int clazzId) {
-        this.clazzId = clazzId;
+    public void setCollegeId(int collegeId) {
+        this.collegeId = collegeId;
+    }
+
+    public String getCollegeName() {
+        return collegeName;
+    }
+
+    public void setCollegeName(String collegeName) {
+        this.collegeName = collegeName;
     }
 
     public String getSex() {

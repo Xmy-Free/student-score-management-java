@@ -7,10 +7,12 @@
     <aside th:replace="~{fragments/shell :: sidebar('clazz')}"></aside>
 
     <div class="app-main">
-        <header th:replace="~{fragments/shell :: topbar('班级管理','维护班级基础信息与学生规模')}"></header>
+        <header th:replace="~{fragments/shell :: topbar('班级管理','维护班级信息、所属学院与班主任')}"></header>
 
         <main class="page"
               th:attr="data-clazz-list=@{/clazz/getClazzList},
+                       data-teacher-list=@{/teacher/getTeacherList},
+                       data-college-list=@{/college/getCollegeList},
                        data-student-list=@{/student/getStudentList},
                        data-clazz-add=@{/clazz/addClazz},
                        data-clazz-edit=@{/clazz/editClazz},
@@ -19,7 +21,7 @@
             <div class="page-head">
                 <div>
                     <h1 class="page-title">班级管理</h1>
-                    <p class="page-subtitle">维护班级名称与介绍，班级人数按学生名单实时汇总。</p>
+                    <p class="page-subtitle">维护班级名称、所属学院与班主任，班主任只能从本学院教师中选择。</p>
                 </div>
             </div>
 
@@ -76,6 +78,8 @@
                             </th>
                             <th class="col-num">ID</th>
                             <th>班级名称</th>
+                            <th>所属学院</th>
+                            <th>班主任</th>
                             <th>班级介绍</th>
                             <th>班级人数</th>
                             <th class="cell-actions">操作</th>
@@ -104,6 +108,8 @@
 
             var CFG = {
                 list: root.getAttribute('data-clazz-list'),
+                teacherList: root.getAttribute('data-teacher-list'),
+                collegeList: root.getAttribute('data-college-list'),
                 studentList: root.getAttribute('data-student-list'),
                 add: root.getAttribute('data-clazz-add'),
                 edit: root.getAttribute('data-clazz-edit'),
@@ -125,6 +131,8 @@
                 clazzName: '',
                 list: [],
                 counts: {},
+                colleges: [],
+                teachers: [],
                 selected: {}
             };
 
@@ -152,11 +160,11 @@
             }
 
             function renderSkeleton() {
-                body.innerHTML = App.skeletonRows(6, 5);
+                body.innerHTML = App.skeletonRows(8, 5);
             }
 
             function emptyRow(title, desc) {
-                return '<tr class="is-empty"><td colspan="6"><div class="empty-state">' +
+                return '<tr class="is-empty"><td colspan="8"><div class="empty-state">' +
                     '<span class="empty-state-icon" aria-hidden="true">' + App.icon('clazz', 20) + '</span>' +
                     '<p class="empty-state-title">' + esc(title) + '</p>' +
                     '<p class="empty-state-desc">' + esc(desc) + '</p>' +
@@ -183,6 +191,8 @@
                         '" aria-label="选择班级"></td>' +
                         '<td class="col-num">' + esc(row.id) + '</td>' +
                         '<td class="cell-strong">' + esc(row.name) + '</td>' +
+                        '<td>' + (row.collegeName ? esc(row.collegeName) : '<span class="text-muted">—</span>') + '</td>' +
+                        '<td>' + (row.headTeacherName ? esc(row.headTeacherName) : '<span class="text-muted">未指定</span>') + '</td>' +
                         '<td>' + (row.info ? esc(row.info) : '<span class="text-muted">—</span>') + '</td>' +
                         '<td><span class="' + badgeClass + '">' + App.formatNumber(count) + ' 人</span></td>' +
                         '<td class="cell-actions"><div class="row-actions">' +
@@ -217,6 +227,27 @@
                     counts[key] = (counts[key] || 0) + 1;
                 });
                 return counts;
+            }
+
+            function loadColleges() {
+                return App.request(CFG.collegeList, {
+                    method: 'POST'
+                }).then(function (payload) {
+                    state.colleges = toArray(payload);
+                }).catch(function () {
+                    state.colleges = [];
+                });
+            }
+
+            function loadTeachers() {
+                return App.request(CFG.teacherList, {
+                    method: 'POST',
+                    data: { page: 1, rows: 1000 }
+                }).then(function (payload) {
+                    state.teachers = toArray(payload);
+                }).catch(function () {
+                    state.teachers = [];
+                });
             }
 
             function load(showSkeleton) {
@@ -288,16 +319,51 @@
                 return data;
             }
 
+            function collegeOptionsHtml(selectedId) {
+                var html = '<option value="0">请选择学院</option>';
+                state.colleges.forEach(function (college) {
+                    html += '<option value="' + esc(college.id) + '"' +
+                        (String(college.id) === String(selectedId) ? ' selected' : '') + '>' +
+                        esc(college.name) + '</option>';
+                });
+                return html;
+            }
+
+            function headTeacherOptionsHtml(collegeId, selectedId) {
+                var html = '<option value="0">未指定</option>';
+                state.teachers.forEach(function (teacher) {
+                    if (String(teacher.collegeId) !== String(collegeId)) return;
+                    html += '<option value="' + esc(teacher.id) + '"' +
+                        (String(teacher.id) === String(selectedId) ? ' selected' : '') + '>' +
+                        esc(teacher.username) + '</option>';
+                });
+                return html;
+            }
+
             function openDrawer(row) {
                 var isEdit = !!row;
                 var layer = App.drawer({
                     title: isEdit ? '编辑班级' : '新增班级',
-                    subtitle: isEdit ? '修改班级名称与介绍' : '填写班级基础信息',
+                    subtitle: isEdit ? '修改班级信息、所属学院与班主任' : '填写班级信息并选择所属学院',
                     body: '<div class="stack">' +
                         '<div class="field" data-field="name">' +
                         '<label class="field-label" for="clazzFormName">班级名称 <span class="req">*</span></label>' +
                         '<input class="input" id="clazzFormName" type="text" maxlength="50" autocomplete="off" placeholder="请输入班级名称"/>' +
                         '<p class="form-error" data-error="name" role="alert"></p>' +
+                        '</div>' +
+                        '<div class="field" data-field="collegeId">' +
+                        '<label class="field-label" for="clazzFormCollege">所属学院 <span class="req">*</span></label>' +
+                        '<select class="select" id="clazzFormCollege">' +
+                        collegeOptionsHtml(isEdit ? row.collegeId : 0) +
+                        '</select>' +
+                        '<p class="form-error" data-error="collegeId" role="alert"></p>' +
+                        '</div>' +
+                        '<div class="field" data-field="headTeacherId">' +
+                        '<label class="field-label" for="clazzFormHead">班主任</label>' +
+                        '<select class="select" id="clazzFormHead">' +
+                        headTeacherOptionsHtml(isEdit ? row.collegeId : 0, isEdit ? row.headTeacherId : 0) +
+                        '</select>' +
+                        '<p class="form-error" data-error="headTeacherId" role="alert"></p>' +
                         '</div>' +
                         '<div class="field">' +
                         '<label class="field-label" for="clazzFormInfo">班级介绍</label>' +
@@ -310,6 +376,8 @@
 
                 var panel = layer.panel;
                 var nameInput = panel.querySelector('#clazzFormName');
+                var collegeSelect = panel.querySelector('#clazzFormCollege');
+                var headSelect = panel.querySelector('#clazzFormHead');
                 var infoInput = panel.querySelector('#clazzFormInfo');
                 var saveBtn = panel.querySelector('[data-act="save"]');
 
@@ -324,16 +392,34 @@
                     setFieldError(panel, 'name', '');
                 });
 
+                collegeSelect.addEventListener('change', function () {
+                    setFieldError(panel, 'collegeId', '');
+                    setFieldError(panel, 'headTeacherId', '');
+                    headSelect.innerHTML = headTeacherOptionsHtml(collegeSelect.value, 0);
+                });
+
                 saveBtn.addEventListener('click', function () {
                     var name = nameInput.value.trim();
+                    var valid = true;
                     if (!name) {
                         setFieldError(panel, 'name', '请输入班级名称');
                         nameInput.focus();
-                        return;
+                        valid = false;
+                    } else {
+                        setFieldError(panel, 'name', '');
                     }
-                    setFieldError(panel, 'name', '');
+                    if (!collegeSelect.value || collegeSelect.value === '0') {
+                        setFieldError(panel, 'collegeId', '请选择所属学院');
+                        valid = false;
+                    }
+                    if (!valid) return;
 
-                    var payload = { name: name, info: infoInput.value.trim() };
+                    var payload = {
+                        name: name,
+                        info: infoInput.value.trim(),
+                        collegeId: collegeSelect.value,
+                        headTeacherId: headSelect.value
+                    };
                     if (isEdit) payload.id = row.id;
 
                     saveBtn.disabled = true;
@@ -365,7 +451,7 @@
                 if (!ids.length) return;
                 App.confirm({
                     title: '删除班级',
-                    message: '将删除所选班级（若班级下存在学生或教师则无法删除），确认继续？',
+                    message: '将删除所选班级（若班级下存在学生则无法删除），确认继续？',
                     confirmText: '确认删除',
                     danger: true
                 }).then(function (ok) {
@@ -463,7 +549,10 @@
                 load();
             });
 
-            load();
+            renderSkeleton();
+            Promise.all([loadColleges(), loadTeachers()]).then(function () {
+                load();
+            });
         }
 
         if (document.readyState === 'loading') {

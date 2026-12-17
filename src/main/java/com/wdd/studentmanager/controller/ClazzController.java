@@ -1,5 +1,6 @@
 package com.wdd.studentmanager.controller;
 
+import com.wdd.studentmanager.common.BusinessException;
 import com.wdd.studentmanager.domain.Clazz;
 import com.wdd.studentmanager.service.ClazzService;
 import com.wdd.studentmanager.service.StudentService;
@@ -87,7 +88,7 @@ public class ClazzController {
         }catch (Exception e){
             e.printStackTrace();
             ajaxResult.setSuccess(false);
-            ajaxResult.setMessage("添加失败");
+            ajaxResult.setMessage(e instanceof BusinessException ? e.getMessage() : "添加失败");
         }
         return ajaxResult;
     }
@@ -122,7 +123,7 @@ public class ClazzController {
         }catch (Exception e){
             e.printStackTrace();
             ajaxResult.setSuccess(false);
-            ajaxResult.setMessage("删除失败,该班级存在老师或学生");
+            ajaxResult.setMessage("删除失败,该班级存在学生");
         }
         return ajaxResult;
     }
@@ -148,7 +149,7 @@ public class ClazzController {
         }catch (Exception e){
             e.printStackTrace();
             ajaxResult.setSuccess(false);
-            ajaxResult.setMessage("修改失败");
+            ajaxResult.setMessage(e instanceof BusinessException ? e.getMessage() : "修改失败");
         }
         return ajaxResult;
     }

@@ -39,8 +39,8 @@ public class TeacherApiController {
     public ApiResponse<PageResult<TeacherVO>> page(@RequestParam(defaultValue = "1") int page,
                                                    @RequestParam(defaultValue = "10") int size,
                                                    @RequestParam(required = false) String name,
-                                                   @RequestParam(required = false) Integer clazzId) {
-        return ApiResponse.success(teacherApiService.page(page, size, name, clazzId));
+                                                   @RequestParam(required = false) Integer collegeId) {
+        return ApiResponse.success(teacherApiService.page(page, size, name, collegeId));
     }
 
     @GetMapping("/{id}")

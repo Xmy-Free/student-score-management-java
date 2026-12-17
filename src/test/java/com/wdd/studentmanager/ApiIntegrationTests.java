@@ -400,14 +400,14 @@ class ApiIntegrationTests {
 
         mockMvc.perform(put("/api/classes/" + firstId)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(clazzBody(firstName, 20)))
+                        .content(objectMapper.writeValueAsString(clazzBody(firstName, 19)))
                         .session(admin))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.headTeacherId").value(20));
+                .andExpect(jsonPath("$.data.headTeacherId").value(19));
 
         mockMvc.perform(put("/api/classes/" + firstId)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(clazzBody(firstName, 20)))
+                        .content(objectMapper.writeValueAsString(clazzBody(firstName, 19)))
                         .session(admin))
                 .andExpect(status().isOk());
 
@@ -415,7 +415,21 @@ class ApiIntegrationTests {
         int secondId = createClazz(admin, secondName);
         mockMvc.perform(put("/api/classes/" + secondId)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(clazzBody(secondName, 20)))
+                        .content(objectMapper.writeValueAsString(clazzBody(secondName, 19)))
+                        .session(admin))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value(409));
+    }
+
+    @Test
+    void clazzHeadTeacherMustBelongToSameCollege() throws Exception {
+        MockHttpSession admin = login("admin", "123456", "1");
+        // 班级属于软件学院（1），教师 20 属于数学学院（3），跨学院不可担任班主任
+        Map<String, Object> body = clazzBody("API跨学院班主任" + System.nanoTime(), 20);
+
+        mockMvc.perform(post("/api/classes")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(body))
                         .session(admin))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value(409));
@@ -425,7 +439,7 @@ class ApiIntegrationTests {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("username", username);
         body.put("password", "123456");
-        body.put("clazzId", 1);
+        body.put("collegeId", 1);
         body.put("sex", "男");
         body.put("title", title);
         body.put("education", education);
@@ -455,6 +469,7 @@ class ApiIntegrationTests {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("name", name);
         body.put("info", "集成测试班级");
+        body.put("collegeId", 1);
         return body;
     }
 

@@ -7,11 +7,11 @@
     <aside th:replace="~{fragments/shell :: sidebar('teacher')}"></aside>
 
     <div class="app-main">
-        <header th:replace="~{fragments/shell :: topbar('教师管理','维护教师档案与班级归属')}"></header>
+        <header th:replace="~{fragments/shell :: topbar('教师管理','维护教师档案与学院归属')}"></header>
 
         <main class="page"
               th:attr="data-teacher-list=@{/teacher/getTeacherList},
-                       data-clazz-list=@{/clazz/getClazzList},
+                       data-college-list=@{/college/getCollegeList},
                        data-teacher-add=@{/teacher/addTeacher},
                        data-teacher-edit=@{/teacher/editTeacher},
                        data-teacher-delete=@{/teacher/deleteTeacher},
@@ -21,7 +21,7 @@
             <div class="page-head">
                 <div>
                     <h1 class="page-title">教师管理</h1>
-                    <p class="page-subtitle">维护教师工号、联系方式与班级归属，支持按姓名和班级筛选。</p>
+                    <p class="page-subtitle">维护教师工号、联系方式与学院归属，支持按姓名和学院筛选。</p>
                 </div>
             </div>
 
@@ -39,9 +39,9 @@
                             <input class="input" id="teacherSearch" type="search" placeholder="搜索教师姓名"
                                    autocomplete="off" aria-label="搜索教师姓名"/>
                         </label>
-                        <select class="select" id="teacherClazzFilter" aria-label="按班级筛选"
+                        <select class="select" id="teacherCollegeFilter" aria-label="按学院筛选"
                                 style="width: 160px;">
-                            <option value="0">全部班级</option>
+                            <option value="0">全部学院</option>
                         </select>
                         <button class="btn btn-sm" type="button" id="teacherRefresh">
                             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
@@ -85,7 +85,7 @@
                             <th>性别</th>
                             <th>电话</th>
                             <th>QQ</th>
-                            <th>所属班级</th>
+                            <th>所属学院</th>
                             <th>职称</th>
                             <th>学历</th>
                             <th>班主任班级</th>
@@ -116,7 +116,7 @@
 
             var CFG = {
                 list: root.getAttribute('data-teacher-list'),
-                clazzList: root.getAttribute('data-clazz-list'),
+                collegeList: root.getAttribute('data-college-list'),
                 add: root.getAttribute('data-teacher-add'),
                 edit: root.getAttribute('data-teacher-edit'),
                 del: root.getAttribute('data-teacher-delete'),
@@ -127,7 +127,7 @@
             var body = document.getElementById('teacherBody');
             var pager = document.getElementById('teacherPager');
             var searchInput = document.getElementById('teacherSearch');
-            var clazzFilter = document.getElementById('teacherClazzFilter');
+            var collegeFilter = document.getElementById('teacherCollegeFilter');
             var refreshBtn = document.getElementById('teacherRefresh');
             var addBtn = document.getElementById('teacherAdd');
             var batchBtn = document.getElementById('teacherBatchDelete');
@@ -138,10 +138,9 @@
                 rows: 10,
                 total: 0,
                 teacherName: '',
-                clazzid: 0,
+                collegeid: 0,
                 list: [],
-                clazzList: [],
-                clazzMap: {},
+                collegeList: [],
                 selected: {}
             };
 
@@ -197,9 +196,10 @@
                 }
             }
 
-            function clazzNameOf(clazzId) {
-                if (!clazzId) return '未分配';
-                return state.clazzMap[String(clazzId)] || ('班级 #' + clazzId);
+            function collegeNameOf(collegeId, collegeName) {
+                if (collegeName) return esc(collegeName);
+                if (!collegeId) return '<span class="text-muted">—</span>';
+                return '学院 #' + esc(collegeId);
             }
 
             function renderSkeleton() {
@@ -217,8 +217,8 @@
             function renderRows() {
                 if (!state.list.length) {
                     body.innerHTML = emptyRow(
-                        state.teacherName || state.clazzid ? '没有匹配的教师' : '暂无教师数据',
-                        state.teacherName || state.clazzid ? '换个关键词或班级再试试。' : '点击右上角“新增教师”创建第一位教师。'
+                        state.teacherName || state.collegeid ? '没有匹配的教师' : '暂无教师数据',
+                        state.teacherName || state.collegeid ? '换个关键词或学院再试试。' : '点击右上角“新增教师”创建第一位教师。'
                     );
                     checkAll.checked = false;
                     return;
@@ -234,7 +234,7 @@
                         '<td>' + (row.sex ? esc(row.sex) : '<span class="text-muted">—</span>') + '</td>' +
                         '<td>' + (row.mobile ? esc(row.mobile) : '<span class="text-muted">—</span>') + '</td>' +
                         '<td>' + (row.qq ? esc(row.qq) : '<span class="text-muted">—</span>') + '</td>' +
-                        '<td>' + esc(clazzNameOf(row.clazzId)) + '</td>' +
+                        '<td>' + collegeNameOf(row.collegeId, row.collegeName) + '</td>' +
                         '<td>' + (row.title ? esc(row.title) : '<span class="text-muted">—</span>') + '</td>' +
                         '<td>' + (row.education ? esc(row.education) : '<span class="text-muted">—</span>') + '</td>' +
                         '<td>' + (row.headClazzName ? esc(row.headClazzName) : '<span class="text-muted">—</span>') + '</td>' +
@@ -271,7 +271,7 @@
                         page: state.page,
                         rows: state.rows,
                         teacherName: state.teacherName,
-                        clazzid: state.clazzid
+                        collegeid: state.collegeid
                     }
                 }).then(function (payload) {
                     payload = payload || {};
@@ -300,29 +300,24 @@
                 });
             }
 
-            function fillClazzFilter() {
-                var html = '<option value="0">全部班级</option>';
-                state.clazzList.forEach(function (clazz) {
-                    html += '<option value="' + esc(clazz.id) + '">' + esc(clazz.name) + '</option>';
+            function fillCollegeFilter() {
+                var html = '<option value="0">全部学院</option>';
+                state.collegeList.forEach(function (college) {
+                    html += '<option value="' + esc(college.id) + '">' + esc(college.name) + '</option>';
                 });
-                clazzFilter.innerHTML = html;
-                clazzFilter.value = String(state.clazzid || 0);
+                collegeFilter.innerHTML = html;
+                collegeFilter.value = String(state.collegeid || 0);
             }
 
-            function loadClazzes() {
-                return App.request(CFG.clazzList + '?from=combox', {
+            function loadColleges() {
+                return App.request(CFG.collegeList, {
                     method: 'POST'
                 }).then(function (payload) {
-                    state.clazzList = toArray(payload);
-                    state.clazzMap = {};
-                    state.clazzList.forEach(function (clazz) {
-                        state.clazzMap[String(clazz.id)] = clazz.name;
-                    });
+                    state.collegeList = toArray(payload);
                 }).catch(function () {
-                    state.clazzList = [];
-                    state.clazzMap = {};
+                    state.collegeList = [];
                 }).then(function () {
-                    fillClazzFilter();
+                    fillCollegeFilter();
                 });
             }
 
@@ -333,21 +328,17 @@
                 return null;
             }
 
-            function clazzOptionsHtml(selectedId, includeAll) {
-                var html = includeAll ? '<option value="0">全部班级</option>' : '';
+            function collegeOptionsHtml(selectedId, includeAll) {
+                var html = includeAll ? '<option value="0">全部学院</option>' : '<option value="0">请选择学院</option>';
                 var found = false;
-                state.clazzList.forEach(function (clazz) {
-                    var selected = String(clazz.id) === String(selectedId);
+                state.collegeList.forEach(function (college) {
+                    var selected = String(college.id) === String(selectedId);
                     if (selected) found = true;
-                    html += '<option value="' + esc(clazz.id) + '"' + (selected ? ' selected' : '') + '>' +
-                        esc(clazz.name) + '</option>';
+                    html += '<option value="' + esc(college.id) + '"' + (selected ? ' selected' : '') + '>' +
+                        esc(college.name) + '</option>';
                 });
-                if (!includeAll && !found) {
-                    if (selectedId) {
-                        html += '<option value="' + esc(selectedId) + '" selected>班级 #' + esc(selectedId) + '</option>';
-                    } else {
-                        html += '<option value="0" selected>未分配班级</option>';
-                    }
+                if (!includeAll && !found && selectedId) {
+                    html += '<option value="' + esc(selectedId) + '" selected>学院 #' + esc(selectedId) + '</option>';
                 }
                 return html;
             }
@@ -391,17 +382,17 @@
 
             function openDrawer(row) {
                 var isEdit = !!row;
-                var clazzField = '<div class="field" data-field="clazzId">' +
-                    '<label class="field-label" for="teacherClazz">所属班级</label>' +
-                    '<select class="select" id="teacherClazz">' +
-                    clazzOptionsHtml(isEdit ? row.clazzId : (state.clazzList[0] ? state.clazzList[0].id : 0), false) +
+                var collegeField = '<div class="field" data-field="collegeId">' +
+                    '<label class="field-label" for="teacherCollege">所属学院 <span class="req">*</span></label>' +
+                    '<select class="select" id="teacherCollege">' +
+                    collegeOptionsHtml(isEdit ? row.collegeId : 0, false) +
                     '</select>' +
-                    '<p class="form-error" data-error="clazzId" role="alert"></p>' +
+                    '<p class="form-error" data-error="collegeId" role="alert"></p>' +
                     '</div>';
 
                 var layer = App.drawer({
                     title: isEdit ? '编辑教师' : '新增教师',
-                    subtitle: isEdit ? '修改教师档案，可重新上传照片' : '填写教师基础信息并分配班级',
+                    subtitle: isEdit ? '修改教师档案，可重新上传照片' : '填写教师基础信息并分配学院',
                     body: '<div class="form-grid">' +
                         '<div class="field" data-field="username">' +
                         '<label class="field-label" for="teacherUsername">姓名 <span class="req">*</span></label>' +
@@ -448,7 +439,7 @@
                         '<option value="博士">博士</option>' +
                         '</select>' +
                         '</div>' +
-                        clazzField +
+                        collegeField +
                         '<div class="field span-full" data-field="photo">' +
                         '<span class="field-label">照片</span>' +
                         '<label class="upload-zone" for="teacherPhoto">' +
@@ -473,7 +464,7 @@
                 var qqInput = panel.querySelector('#teacherQq');
                 var titleSelect = panel.querySelector('#teacherTitle');
                 var educationSelect = panel.querySelector('#teacherEducation');
-                var clazzSelect = panel.querySelector('#teacherClazz');
+                var collegeSelect = panel.querySelector('#teacherCollege');
                 var fileInput = panel.querySelector('#teacherPhoto');
                 var saveBtn = panel.querySelector('[data-act="save"]');
 
@@ -484,7 +475,7 @@
                     qqInput.value = row.qq || '';
                     titleSelect.value = row.title || '';
                     educationSelect.value = row.education || '';
-                    clazzSelect.value = String(row.clazzId || 0);
+                    collegeSelect.value = String(row.collegeId || 0);
                     App.request(CFG.getPhoto, {
                         data: { tid: row.id }
                     }).then(function (result) {
@@ -517,6 +508,13 @@
                     var qq = qqInput.value.trim();
                     var valid = true;
 
+                    if (!collegeSelect.value || collegeSelect.value === '0') {
+                        setFieldError(panel, 'collegeId', '请选择所属学院');
+                        valid = false;
+                    } else {
+                        setFieldError(panel, 'collegeId', '');
+                    }
+
                     if (!username) {
                         setFieldError(panel, 'username', '请输入教师姓名');
                         valid = false;
@@ -543,7 +541,7 @@
                     formData.append('qq', qq);
                     formData.append('title', titleSelect.value);
                     formData.append('education', educationSelect.value);
-                    formData.append('clazzId', clazzSelect.value);
+                    formData.append('collegeId', collegeSelect.value);
                     if (isEdit) formData.append('id', row.id);
                     if (fileInput.files && fileInput.files[0]) {
                         formData.append('file', fileInput.files[0]);
@@ -644,8 +642,8 @@
                 }
             });
 
-            clazzFilter.addEventListener('change', function () {
-                state.clazzid = parseInt(clazzFilter.value, 10) || 0;
+            collegeFilter.addEventListener('change', function () {
+                state.collegeid = parseInt(collegeFilter.value, 10) || 0;
                 state.page = 1;
                 load();
             });
@@ -679,7 +677,7 @@
             });
 
             renderSkeleton();
-            loadClazzes().then(function () {
+            loadColleges().then(function () {
                 load();
             });
         }

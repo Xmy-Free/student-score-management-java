@@ -6,8 +6,8 @@
         <result column="id" property="id"/>
         <result column="sn" property="sn"/>
         <result column="username" property="username"/>
-        <result column="clazz_id" property="clazzId"/>
-        <result column="clazz_name" property="clazzName"/>
+        <result column="college_id" property="collegeId"/>
+        <result column="college_name" property="collegeName"/>
         <result column="sex" property="sex"/>
         <result column="mobile" property="mobile"/>
         <result column="qq" property="qq"/>
@@ -23,18 +23,18 @@
             <if test="name != null and name != ''">
                 and t.username LIKE concat('%', #{name}, '%')
             </if>
-            <if test="clazzId != null">
-                and t.clazz_id = #{clazzId}
+            <if test="collegeId != null">
+                and t.college_id = #{collegeId}
             </if>
         </where>
     </sql>
 
     <select id="queryPage" resultMap="TeacherVOInfo">
-        SELECT t.id, t.sn, t.username, t.clazz_id, c.name AS clazz_name,
+        SELECT t.id, t.sn, t.username, t.college_id, co.name AS college_name,
                t.sex, t.mobile, t.qq, t.title, t.education, t.photo,
                hc.id AS head_clazz_id, hc.name AS head_clazz_name
         FROM s_teacher t
-        LEFT JOIN s_clazz c ON c.id = t.clazz_id
+        LEFT JOIN s_college co ON co.id = t.college_id
         LEFT JOIN s_clazz hc ON hc.head_teacher_id = t.id
         <include refid="whereCondition"/>
         ORDER BY t.id DESC
@@ -48,17 +48,25 @@
     </select>
 
     <select id="findVOById" resultMap="TeacherVOInfo">
-        SELECT t.id, t.sn, t.username, t.clazz_id, c.name AS clazz_name,
+        SELECT t.id, t.sn, t.username, t.college_id, co.name AS college_name,
                t.sex, t.mobile, t.qq, t.title, t.education, t.photo,
                hc.id AS head_clazz_id, hc.name AS head_clazz_name
         FROM s_teacher t
-        LEFT JOIN s_clazz c ON c.id = t.clazz_id
+        LEFT JOIN s_college co ON co.id = t.college_id
         LEFT JOIN s_clazz hc ON hc.head_teacher_id = t.id
         WHERE t.id = #{id}
     </select>
 
-    <select id="countClazzById" resultType="int">
-        SELECT count(*) FROM s_clazz WHERE id = #{clazzId}
+    <select id="countCollegeById" resultType="int">
+        SELECT count(*) FROM s_college WHERE id = #{collegeId}
+    </select>
+
+    <select id="findCollegeIdByTeacherId" resultType="java.lang.Integer">
+        SELECT college_id FROM s_teacher WHERE id = #{teacherId}
+    </select>
+
+    <select id="findCollegeIdByClazzId" resultType="java.lang.Integer">
+        SELECT college_id FROM s_clazz WHERE id = #{clazzId}
     </select>
 
     <select id="countBySn" resultType="int">
@@ -67,8 +75,8 @@
 
     <insert id="insertTeacher" parameterType="com.wdd.studentmanager.domain.Teacher"
             useGeneratedKeys="true" keyProperty="id">
-        INSERT INTO s_teacher(sn, username, password, clazz_id, sex, mobile, qq, title, education, photo)
-        VALUES(#{sn}, #{username}, #{password}, #{clazzId}, #{sex}, #{mobile}, #{qq}, #{title}, #{education}, #{photo})
+        INSERT INTO s_teacher(sn, username, password, college_id, sex, mobile, qq, title, education, photo)
+        VALUES(#{sn}, #{username}, #{password}, #{collegeId}, #{sex}, #{mobile}, #{qq}, #{title}, #{education}, #{photo})
     </insert>
 
     <update id="updateTeacher" parameterType="com.wdd.studentmanager.domain.Teacher">
@@ -76,7 +84,7 @@
         <set>
             <if test="username != null">username = #{username},</if>
             <if test="password != null">password = #{password},</if>
-            <if test="clazzId != 0">clazz_id = #{clazzId},</if>
+            <if test="collegeId != 0">college_id = #{collegeId},</if>
             <if test="sex != null">sex = #{sex},</if>
             <if test="mobile != null">mobile = #{mobile},</if>
             <if test="qq != null">qq = #{qq},</if>

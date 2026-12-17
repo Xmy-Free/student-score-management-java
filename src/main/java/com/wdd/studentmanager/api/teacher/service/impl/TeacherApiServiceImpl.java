@@ -33,12 +33,12 @@ public class TeacherApiServiceImpl implements TeacherApiService {
     }
 
     @Override
-    public PageResult<TeacherVO> page(int page, int size, String name, Integer clazzId) {
+    public PageResult<TeacherVO> page(int page, int size, String name, Integer collegeId) {
         int safePage = page < 1 ? 1 : page;
         int safeSize = size < 1 ? 10 : Math.min(size, 100);
         String keyword = name == null ? null : name.trim();
-        long total = teacherApiMapper.countPage(keyword, clazzId);
-        List<TeacherVO> records = teacherApiMapper.queryPage(keyword, clazzId, (safePage - 1) * safeSize, safeSize);
+        long total = teacherApiMapper.countPage(keyword, collegeId);
+        List<TeacherVO> records = teacherApiMapper.queryPage(keyword, collegeId, (safePage - 1) * safeSize, safeSize);
         return new PageResult<>(records, total, safePage, safeSize);
     }
 
@@ -53,8 +53,8 @@ public class TeacherApiServiceImpl implements TeacherApiService {
 
     @Override
     public TeacherVO create(TeacherCreateRequest request) {
-        if (teacherApiMapper.countClazzById(request.getClazzId()) == 0) {
-            throw new BusinessException(ErrorCode.BAD_REQUEST, "所属班级不存在");
+        if (teacherApiMapper.countCollegeById(request.getCollegeId()) == 0) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "所属学院不存在");
         }
         String sn = "T" + System.currentTimeMillis();
         if (teacherApiMapper.countBySn(sn) > 0) {
@@ -64,7 +64,7 @@ public class TeacherApiServiceImpl implements TeacherApiService {
         teacher.setSn(sn);
         teacher.setUsername(request.getUsername());
         teacher.setPassword(request.getPassword());
-        teacher.setClazzId(request.getClazzId());
+        teacher.setCollegeId(request.getCollegeId());
         teacher.setSex(request.getSex());
         teacher.setMobile(request.getMobile());
         teacher.setQq(request.getQq());
@@ -80,8 +80,8 @@ public class TeacherApiServiceImpl implements TeacherApiService {
         if (teacherApiMapper.findVOById(id) == null) {
             throw new BusinessException(ErrorCode.NOT_FOUND, "教师不存在");
         }
-        if (teacherApiMapper.countClazzById(request.getClazzId()) == 0) {
-            throw new BusinessException(ErrorCode.BAD_REQUEST, "所属班级不存在");
+        if (teacherApiMapper.countCollegeById(request.getCollegeId()) == 0) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "所属学院不存在");
         }
         Teacher teacher = new Teacher();
         teacher.setId(id);
@@ -89,7 +89,7 @@ public class TeacherApiServiceImpl implements TeacherApiService {
         if (request.getPassword() != null && !request.getPassword().isBlank()) {
             teacher.setPassword(request.getPassword());
         }
-        teacher.setClazzId(request.getClazzId());
+        teacher.setCollegeId(request.getCollegeId());
         teacher.setSex(request.getSex());
         teacher.setMobile(request.getMobile());
         teacher.setQq(request.getQq());
@@ -123,8 +123,13 @@ public class TeacherApiServiceImpl implements TeacherApiService {
         if (teacherApiMapper.findVOById(id) == null) {
             throw new BusinessException(ErrorCode.NOT_FOUND, "教师不存在");
         }
-        if (teacherApiMapper.countClazzById(clazzId) == 0) {
+        Integer clazzCollegeId = teacherApiMapper.findCollegeIdByClazzId(clazzId);
+        if (clazzCollegeId == null) {
             throw new BusinessException(ErrorCode.BAD_REQUEST, "班级不存在");
+        }
+        Integer teacherCollegeId = teacherApiMapper.findCollegeIdByTeacherId(id);
+        if (teacherCollegeId == null || !teacherCollegeId.equals(clazzCollegeId)) {
+            throw new BusinessException(ErrorCode.CONFLICT, "班主任必须与班级属于同一学院");
         }
         Integer currentClazzId = teacherApiMapper.findHeadClazzIdByTeacherId(id);
         if (currentClazzId != null && currentClazzId != clazzId) {

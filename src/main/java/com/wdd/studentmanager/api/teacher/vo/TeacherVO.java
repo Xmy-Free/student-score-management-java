@@ -8,8 +8,8 @@ public class TeacherVO {
     private Integer id;
     private String sn;
     private String username;
-    private Integer clazzId;
-    private String clazzName;
+    private Integer collegeId;
+    private String collegeName;
     private String sex;
     private String mobile;
     private String qq;
@@ -43,20 +43,20 @@ public class TeacherVO {
         this.username = username;
     }
 
-    public Integer getClazzId() {
-        return clazzId;
+    public Integer getCollegeId() {
+        return collegeId;
     }
 
-    public void setClazzId(Integer clazzId) {
-        this.clazzId = clazzId;
+    public void setCollegeId(Integer collegeId) {
+        this.collegeId = collegeId;
     }
 
-    public String getClazzName() {
-        return clazzName;
+    public String getCollegeName() {
+        return collegeName;
     }
 
-    public void setClazzName(String clazzName) {
-        this.clazzName = clazzName;
+    public void setCollegeName(String collegeName) {
+        this.collegeName = collegeName;
     }
 
     public String getSex() {

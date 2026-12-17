@@ -12,16 +12,20 @@ import java.util.List;
 public interface TeacherApiMapper {
 
     List<TeacherVO> queryPage(@Param("name") String name,
-                              @Param("clazzId") Integer clazzId,
+                              @Param("collegeId") Integer collegeId,
                               @Param("offset") int offset,
                               @Param("size") int size);
 
     long countPage(@Param("name") String name,
-                   @Param("clazzId") Integer clazzId);
+                   @Param("collegeId") Integer collegeId);
 
     TeacherVO findVOById(@Param("id") int id);
 
-    int countClazzById(@Param("clazzId") int clazzId);
+    int countCollegeById(@Param("collegeId") int collegeId);
+
+    Integer findCollegeIdByTeacherId(@Param("teacherId") int teacherId);
+
+    Integer findCollegeIdByClazzId(@Param("clazzId") int clazzId);
 
     int countBySn(@Param("sn") String sn);
 

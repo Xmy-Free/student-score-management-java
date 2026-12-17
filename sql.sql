@@ -53,6 +53,22 @@ CREATE TABLE `s_attendance` (
 
 insert  into `s_attendance`(`id`,`course_id`,`student_id`,`type`,`date`) values (13,1,2,'上午','2018-09-04'),(14,1,4,'上午','2018-09-04'),(15,2,2,'上午','2019-07-02');
 
+/*Table structure for table `s_college` */
+
+DROP TABLE IF EXISTS `s_college`;
+
+CREATE TABLE `s_college` (
+  `id` int(5) NOT NULL AUTO_INCREMENT,
+  `name` varchar(32) NOT NULL,
+  `info` varchar(128) DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_college_name` (`name`)
+) ENGINE=InnoDB AUTO_INCREMENT=4 DEFAULT CHARSET=utf8;
+
+/*Data for the table `s_college` */
+
+insert  into `s_college`(`id`,`name`,`info`) values (1,'软件学院','软件工程、软件测试与项目管理方向。'),(2,'计算机学院','计算机科学与技术、网络工程、人工智能与大数据方向。'),(3,'数学学院','数学与应用数学、统计学方向。');
+
 /*Table structure for table `s_clazz` */
 
 DROP TABLE IF EXISTS `s_clazz`;
@@ -61,14 +77,17 @@ CREATE TABLE `s_clazz` (
   `id` int(5) NOT NULL AUTO_INCREMENT,
   `name` varchar(32) NOT NULL,
   `info` varchar(128) DEFAULT NULL,
+  `college_id` int(5) NOT NULL,
   `head_teacher_id` int(5) DEFAULT NULL,
   PRIMARY KEY (`id`),
-  UNIQUE KEY `uk_clazz_head_teacher` (`head_teacher_id`)
+  UNIQUE KEY `uk_clazz_head_teacher` (`head_teacher_id`),
+  KEY `clazz_college_foreign` (`college_id`),
+  CONSTRAINT `clazz_college_foreign` FOREIGN KEY (`college_id`) REFERENCES `s_college` (`id`)
 ) ENGINE=InnoDB AUTO_INCREMENT=6 DEFAULT CHARSET=utf8;
 
 /*Data for the table `s_clazz` */
 
-insert  into `s_clazz`(`id`,`name`,`info`) values (1,'软件一班','软件工程专业。'),(4,'数学一班','大学数学专业'),(5,'计算机科学与技术一班','计算机专业');
+insert  into `s_clazz`(`id`,`name`,`info`,`college_id`) values (1,'软件一班','软件工程专业。',1),(4,'数学一班','大学数学专业',3),(5,'计算机科学与技术一班','计算机专业',2);
 
 /*Table structure for table `s_course` */
 
@@ -183,7 +202,7 @@ CREATE TABLE `s_teacher` (
   `sn` varchar(32) NOT NULL,
   `username` varchar(32) NOT NULL,
   `password` varchar(32) NOT NULL,
-  `clazz_id` int(5) NOT NULL,
+  `college_id` int(5) NOT NULL,
   `sex` varchar(5) NOT NULL DEFAULT '男',
   `mobile` varchar(12) DEFAULT NULL,
   `qq` varchar(18) DEFAULT NULL,
@@ -192,13 +211,13 @@ CREATE TABLE `s_teacher` (
   `photo` varchar(255) DEFAULT NULL,
   PRIMARY KEY (`id`,`sn`),
   UNIQUE KEY `uk_teacher_id` (`id`),
-  KEY `student_clazz_id_foreign` (`clazz_id`),
-  CONSTRAINT `s_teacher_ibfk_1` FOREIGN KEY (`clazz_id`) REFERENCES `s_clazz` (`id`)
+  KEY `teacher_college_foreign` (`college_id`),
+  CONSTRAINT `teacher_college_foreign` FOREIGN KEY (`college_id`) REFERENCES `s_college` (`id`)
 ) ENGINE=InnoDB AUTO_INCREMENT=19 DEFAULT CHARSET=utf8;
 
 /*Data for the table `s_teacher` */
 
-insert  into `s_teacher`(`id`,`sn`,`username`,`password`,`clazz_id`,`sex`,`mobile`,`qq`,`title`,`education`,`photo`) values (9,'T11528608730648','张三','123456',4,'男','13918655656','1193284480','讲师','本科',NULL),(10,'T11528609224588','李四老师','123456',4,'男','13656565656','123456','副教授','硕士',NULL),(11,'T51528617262403','李老师','123456',5,'男','18989898989','1456655565','讲师','硕士',NULL),(18,'T11561727746515','夏青松','123456',1,'女','15174857845','1745854125','教授','博士',NULL);
+insert  into `s_teacher`(`id`,`sn`,`username`,`password`,`college_id`,`sex`,`mobile`,`qq`,`title`,`education`,`photo`) values (9,'T11528608730648','张三','123456',3,'男','13918655656','1193284480','讲师','本科',NULL),(10,'T11528609224588','李四老师','123456',3,'男','13656565656','123456','副教授','硕士',NULL),(11,'T51528617262403','李老师','123456',2,'男','18989898989','1456655565','讲师','硕士',NULL),(18,'T11561727746515','夏青松','123456',1,'女','15174857845','1745854125','教授','博士',NULL);
 
 -- 班级模块指向教师模块的外键（须在 s_teacher 建表与数据之后添加）
 ALTER TABLE `s_clazz` ADD CONSTRAINT `fk_clazz_head_teacher` FOREIGN KEY (`head_teacher_id`) REFERENCES `s_teacher` (`id`) ON DELETE SET NULL;
@@ -233,32 +252,39 @@ INSERT INTO `s_admin`(`id`,`username`,`password`,`status`) VALUES (1,'admin','12
   ON DUPLICATE KEY UPDATE `password`='123456', `status`=1;
 
 -- 班级（8 个）
-INSERT INTO `s_clazz`(`id`, `name`, `info`) VALUES
-(1, '软件一班', '软件工程专业，注重软件设计与开发能力培养。'),
-(4, '数学一班', '数学与应用数学专业，夯实数学理论基础。'),
-(5, '计算机科学与技术一班', '计算机科学与技术专业，兼顾理论与工程实践。'),
-(6, '软件二班', '软件工程专业第二班，强化项目实战训练。'),
-(7, '计算机科学与技术二班', '计算机科学与技术专业第二班，聚焦系统与算法。');
-INSERT INTO `s_clazz`(`id`, `name`, `info`) VALUES
-(8, '网络工程一班', '网络工程专业，侧重网络架构与安全运维。'),
-(9, '人工智能一班', '人工智能专业，学习机器学习与智能算法。'),
-(10, '数据科学与大数据技术一班', '数据科学与大数据技术专业，专注数据分析与挖掘。');
+INSERT INTO `s_clazz`(`id`, `name`, `info`, `college_id`) VALUES
+(1, '软件一班', '软件工程专业，注重软件设计与开发能力培养。', 1),
+(4, '数学一班', '数学与应用数学专业，夯实数学理论基础。', 3),
+(5, '计算机科学与技术一班', '计算机科学与技术专业，兼顾理论与工程实践。', 2),
+(6, '软件二班', '软件工程专业第二班，强化项目实战训练。', 1),
+(7, '计算机科学与技术二班', '计算机科学与技术专业第二班，聚焦系统与算法。', 2);
+INSERT INTO `s_clazz`(`id`, `name`, `info`, `college_id`) VALUES
+(8, '网络工程一班', '网络工程专业，侧重网络架构与安全运维。', 2),
+(9, '人工智能一班', '人工智能专业，学习机器学习与智能算法。', 2),
+(10, '数据科学与大数据技术一班', '数据科学与大数据技术专业，专注数据分析与挖掘。', 2);
+
+-- 学院（3 个，只读基础数据）
+INSERT INTO `s_college`(`id`, `name`, `info`) VALUES
+(1, '软件学院', '软件工程、软件测试与项目管理方向。'),
+(2, '计算机学院', '计算机科学与技术、网络工程、人工智能与大数据方向。'),
+(3, '数学学院', '数学与应用数学、统计学方向。')
+  ON DUPLICATE KEY UPDATE `info` = VALUES(`info`);
 
 -- 教师（12 名，其中 id=9/10/11/18 为原有账号）
-INSERT INTO `s_teacher`(`id`, `sn`, `username`, `password`, `clazz_id`, `sex`, `mobile`, `qq`, `title`, `education`, `photo`) VALUES
-(9, 'T11528608730648', '张三', '123456', 4, '男', '13918655656', '1193284480', '讲师', '本科', NULL),
-(10, 'T11528609224588', '李四老师', '123456', 4, '男', '13656565656', '123456', '副教授', '硕士', NULL),
-(11, 'T51528617262403', '李老师', '123456', 5, '男', '18989898989', '1456655565', '讲师', '硕士', NULL),
+INSERT INTO `s_teacher`(`id`, `sn`, `username`, `password`, `college_id`, `sex`, `mobile`, `qq`, `title`, `education`, `photo`) VALUES
+(9, 'T11528608730648', '张三', '123456', 3, '男', '13918655656', '1193284480', '讲师', '本科', NULL),
+(10, 'T11528609224588', '李四老师', '123456', 3, '男', '13656565656', '123456', '副教授', '硕士', NULL),
+(11, 'T51528617262403', '李老师', '123456', 2, '男', '18989898989', '1456655565', '讲师', '硕士', NULL),
 (18, 'T11561727746515', '夏青松', '123456', 1, '女', '15174857845', '1745854125', '教授', '博士', NULL),
 (19, 'T2024001', '陈建国', '123456', 1, '男', '13820000001', '62000001', '副教授', '硕士', NULL),
-(20, 'T2024002', '刘晓梅', '123456', 4, '女', '13820000002', '62000002', '讲师', '本科', NULL);
-INSERT INTO `s_teacher`(`id`, `sn`, `username`, `password`, `clazz_id`, `sex`, `mobile`, `qq`, `title`, `education`, `photo`) VALUES
-(21, 'T2024003', '周志强', '123456', 5, '男', '13820000003', '62000003', '讲师', '硕士', NULL),
-(22, 'T2024004', '吴丽娟', '123456', 6, '女', '13820000004', '62000004', '副教授', '博士', NULL),
-(23, 'T2024005', '郑海峰', '123456', 7, '男', '13820000005', '62000005', '讲师', '本科', NULL),
-(24, 'T2024006', '冯雪梅', '123456', 8, '女', '13820000006', '62000006', '讲师', '硕士', NULL),
-(25, 'T2024007', '蒋文涛', '123456', 9, '男', '13820000007', '62000007', '副教授', '硕士', NULL),
-(26, 'T2024008', '沈月华', '123456', 10, '女', '13820000008', '62000008', '助教', '本科', NULL);
+(20, 'T2024002', '刘晓梅', '123456', 3, '女', '13820000002', '62000002', '讲师', '本科', NULL);
+INSERT INTO `s_teacher`(`id`, `sn`, `username`, `password`, `college_id`, `sex`, `mobile`, `qq`, `title`, `education`, `photo`) VALUES
+(21, 'T2024003', '周志强', '123456', 2, '男', '13820000003', '62000003', '讲师', '硕士', NULL),
+(22, 'T2024004', '吴丽娟', '123456', 1, '女', '13820000004', '62000004', '副教授', '博士', NULL),
+(23, 'T2024005', '郑海峰', '123456', 2, '男', '13820000005', '62000005', '讲师', '本科', NULL),
+(24, 'T2024006', '冯雪梅', '123456', 2, '女', '13820000006', '62000006', '讲师', '硕士', NULL),
+(25, 'T2024007', '蒋文涛', '123456', 2, '男', '13820000007', '62000007', '副教授', '硕士', NULL),
+(26, 'T2024008', '沈月华', '123456', 2, '女', '13820000008', '62000008', '助教', '本科', NULL);
 
 -- 班主任（8 个班级各指定一名教师）
 UPDATE `s_clazz` SET `head_teacher_id` = 18 WHERE `id` = 1;

@@ -96,16 +96,16 @@ class FullCrudTests {
     void teacherFullCrudWithForceDelete() throws Exception {
         MockHttpSession admin = loginAdmin();
         String suffix = suffix();
-        int clazzId = firstClazzId();
+        int collegeId = firstCollegeId();
 
         mockMvc.perform(get("/api/teachers").param("page", "1").param("size", "5").session(admin))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.data.records[0].clazzName").exists());
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.records[0].collegeName").exists());
 
-        int id = createTeacher(admin, "CRUDtea" + suffix, clazzId);
+        int id = createTeacher(admin, "CRUDtea" + suffix, collegeId);
         mockMvc.perform(get("/api/teachers/" + id).session(admin))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.username").value("CRUDtea" + suffix));
 
-        Map<String, Object> updateBody = teacherBody("CRUDteaNew" + suffix, clazzId);
+        Map<String, Object> updateBody = teacherBody("CRUDteaNew" + suffix, collegeId);
         mockMvc.perform(put("/api/teachers/" + id).contentType(MediaType.APPLICATION_JSON)
                         .content(json(updateBody)).session(admin))
                 .andExpect(status().isOk())
@@ -330,6 +330,10 @@ class FullCrudTests {
         return jdbcTemplate.queryForObject("SELECT id FROM s_clazz ORDER BY id LIMIT 1", Integer.class);
     }
 
+    private int firstCollegeId() {
+        return jdbcTemplate.queryForObject("SELECT id FROM s_college ORDER BY id LIMIT 1", Integer.class);
+    }
+
     private int firstTeacherId() {
         return jdbcTemplate.queryForObject("SELECT id FROM s_teacher ORDER BY id LIMIT 1", Integer.class);
     }
@@ -355,16 +359,16 @@ class FullCrudTests {
         return m;
     }
 
-    private Map<String, Object> teacherBody(String username, int clazzId) {
+    private Map<String, Object> teacherBody(String username, int collegeId) {
         Map<String, Object> m = new LinkedHashMap<>();
-        m.put("username", username); m.put("password", "123456"); m.put("clazzId", clazzId);
+        m.put("username", username); m.put("password", "123456"); m.put("collegeId", collegeId);
         m.put("sex", "男"); m.put("mobile", "13800000000");
         return m;
     }
 
     private Map<String, Object> clazzBody(String name) {
         Map<String, Object> m = new LinkedHashMap<>();
-        m.put("name", name); m.put("info", "CRUD测试班级");
+        m.put("name", name); m.put("info", "CRUD测试班级"); m.put("collegeId", firstCollegeId());
         return m;
     }
 
@@ -389,9 +393,9 @@ class FullCrudTests {
         return dataId(r);
     }
 
-    private int createTeacher(MockHttpSession session, String username, int clazzId) throws Exception {
+    private int createTeacher(MockHttpSession session, String username, int collegeId) throws Exception {
         MvcResult r = mockMvc.perform(post("/api/teachers").contentType(MediaType.APPLICATION_JSON)
-                .content(json(teacherBody(username, clazzId))).session(session))
+                .content(json(teacherBody(username, collegeId))).session(session))
                 .andExpect(status().isCreated()).andReturn();
         return dataId(r);
     }

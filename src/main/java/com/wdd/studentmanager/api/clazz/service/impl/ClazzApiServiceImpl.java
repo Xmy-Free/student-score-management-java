@@ -51,11 +51,13 @@ public class ClazzApiServiceImpl implements ClazzApiService {
     public ClazzVO create(ClazzRequest request) {
         String name = request.getName().trim();
         ensureNameAvailable(name, null);
-        ensureHeadTeacherExists(request.getHeadTeacherId());
+        ensureCollegeExists(request.getCollegeId());
+        ensureHeadTeacherInCollege(request.getHeadTeacherId(), request.getCollegeId());
         ensureHeadTeacherAvailable(request.getHeadTeacherId(), null);
         ClazzVO clazz = new ClazzVO();
         clazz.setName(name);
         clazz.setInfo(request.getInfo());
+        clazz.setCollegeId(request.getCollegeId());
         clazz.setHeadTeacherId(request.getHeadTeacherId());
         clazzApiMapper.insertClazz(clazz);
         return clazzApiMapper.selectById(clazz.getId());
@@ -68,9 +70,10 @@ public class ClazzApiServiceImpl implements ClazzApiService {
         }
         String name = request.getName().trim();
         ensureNameAvailable(name, id);
-        ensureHeadTeacherExists(request.getHeadTeacherId());
+        ensureCollegeExists(request.getCollegeId());
+        ensureHeadTeacherInCollege(request.getHeadTeacherId(), request.getCollegeId());
         ensureHeadTeacherAvailable(request.getHeadTeacherId(), id);
-        clazzApiMapper.updateClazz(id, name, request.getInfo(), request.getHeadTeacherId());
+        clazzApiMapper.updateClazz(id, name, request.getInfo(), request.getCollegeId(), request.getHeadTeacherId());
         return clazzApiMapper.selectById(id);
     }
 
@@ -79,8 +82,8 @@ public class ClazzApiServiceImpl implements ClazzApiService {
         if (clazzApiMapper.selectById(id) == null) {
             throw new BusinessException(ErrorCode.NOT_FOUND, "班级不存在");
         }
-        if (clazzApiMapper.countStudents(id) > 0 || clazzApiMapper.countTeachers(id) > 0) {
-            throw new BusinessException(ErrorCode.CONFLICT, "班级下存在学生或教师，无法删除，请先合并或转移");
+        if (clazzApiMapper.countStudents(id) > 0) {
+            throw new BusinessException(ErrorCode.CONFLICT, "班级下存在学生，无法删除，请先合并或转移");
         }
         clazzApiMapper.deleteClazz(id);
     }
@@ -101,7 +104,6 @@ public class ClazzApiServiceImpl implements ClazzApiService {
             throw new BusinessException(ErrorCode.NOT_FOUND, "目标班级不存在");
         }
         clazzApiMapper.moveStudents(sourceId, targetId);
-        clazzApiMapper.moveTeachers(sourceId, targetId);
         clazzApiMapper.deleteClazz(sourceId);
     }
 
@@ -111,9 +113,18 @@ public class ClazzApiServiceImpl implements ClazzApiService {
         }
     }
 
-    private void ensureHeadTeacherExists(Integer headTeacherId) {
-        if (headTeacherId != null && clazzApiMapper.countTeacherById(headTeacherId) == 0) {
-            throw new BusinessException(ErrorCode.BAD_REQUEST, "班主任不存在");
+    private void ensureCollegeExists(Integer collegeId) {
+        if (clazzApiMapper.countCollegeById(collegeId) == 0) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "所属学院不存在");
+        }
+    }
+
+    /**
+     * 班主任必须是本班同学院的教师，跨学院不可选。
+     */
+    private void ensureHeadTeacherInCollege(Integer headTeacherId, Integer collegeId) {
+        if (headTeacherId != null && clazzApiMapper.countTeacherInCollege(headTeacherId, collegeId) == 0) {
+            throw new BusinessException(ErrorCode.CONFLICT, "班主任必须与班级属于同一学院");
         }
     }
 

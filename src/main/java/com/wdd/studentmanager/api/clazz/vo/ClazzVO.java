@@ -8,6 +8,8 @@ public class ClazzVO {
     private Integer id;
     private String name;
     private String info;
+    private Integer collegeId;
+    private String collegeName;
     private Integer headTeacherId;
     private String headTeacherName;
     private long studentCount;
@@ -34,6 +36,22 @@ public class ClazzVO {
 
     public void setInfo(String info) {
         this.info = info;
+    }
+
+    public Integer getCollegeId() {
+        return collegeId;
+    }
+
+    public void setCollegeId(Integer collegeId) {
+        this.collegeId = collegeId;
+    }
+
+    public String getCollegeName() {
+        return collegeName;
+    }
+
+    public void setCollegeName(String collegeName) {
+        this.collegeName = collegeName;
     }
 
     public Integer getHeadTeacherId() {
