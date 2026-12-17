@@ -83,11 +83,11 @@
 | R01 | 管理员 / 教师 / 学生三类角色登录；未登录访问业务接口返回 401，越权返回 403 | 功能 |
 | R02 | 学生模块支持分页、姓名 / 班级筛选、详情、新增、修改、级联删除 | 功能 |
 | R03 | 教师模块支持分页、筛选、详情、新增、修改；存在授课课程时删除返回 409，`force=true` 级联删除 | 功能 |
-| R04 | 班级模块支持分页（含人数）、详情、新增、修改；重名 409；有学生或教师时删除 409；合并在事务中迁移后删除源班级 | 功能 |
+| R04 | 班级模块支持分页（含人数）、详情、新增、修改；重名 409；有学生时删除 409；合并要求同学院并在事务中迁移学生与班主任后删除源班级 | 功能 |
 | R05 | 课程模块支持分页（含教师姓名）、详情、新增、修改、删除；教师不存在 400、重名 409、最大人数小于已选人数 409 | 功能 |
 | R06 | 成绩模块支持分页（含学生与课程名）、详情、新增、修改、删除；重复录入 409；录入 / 修改 / 删除同步选课与已选人数 | 功能 |
 | R07 | 所有接口使用统一响应结构；业务异常与参数校验异常分别映射为 200 / 201 / 204 / 400 / 401 / 403 / 404 / 409 / 500 | 非功能 |
-| R08 | 课程详情读多写少接口使用 Redis 缓存，TTL 10 分钟，修改与删除精准失效，Redis 故障时降级查库 | 非功能 |
+| R08 | 课程详情与班级详情等读多写少接口使用 Redis 缓存，TTL 10 分钟，写操作精准失效，Redis 故障时降级查库 | 非功能 |
 | R09 | 1440 / 1024 / 390 三档宽度布局正常，动效支持 `prefers-reduced-motion` 降级 | 非功能 |
 
 ## 技术栈与运行环境
@@ -276,13 +276,13 @@
 | 课程 `/api/courses` | GET `?page=1&size=10&name=&teacherId=` | GET `/{id}` | POST | PUT `/{id}` | DELETE `/{id}` |
 | 成绩 `/api/scores` | GET `?page=1&size=10&studentId=&courseId=` | GET `/{id}` | POST | PUT `/{id}` | DELETE `/{id}` |
 
-班级模块额外提供合并接口：`POST /api/classes/{id}/merge?targetId={目标班级id}`，在一个事务内迁移学生与教师后删除源班级。
+班级模块额外提供合并接口：`POST /api/classes/{id}/merge?targetId={目标班级id}`，在一个事务内迁移学生后删除源班级；目标班级没有班主任时，源班主任一并迁移。
 
 ### 业务规则与事务
 
 - **学生**：班级必须存在、学号由班级编号 + 时间戳生成且唯一；删除学生在事务中级联清理成绩、选课、考勤与请假。
 - **教师**：班级必须存在、工号唯一；存在授课课程时禁止删除（409），`force=true` 时在事务中级联删除课程、选课、成绩和教师。
-- **班级**：名称唯一；有学生或教师时禁止删除；合并班级在事务中迁移学生与教师。
+- **班级**：名称唯一（Service 预检 + 数据库 `uk_clazz_name` 唯一键兜底，冲突统一 409）；有学生时禁止删除（409）；合并要求源 / 目标班级属于同一学院，目标班级没有班主任时迁移源班主任，事务内迁移学生后删除源班级。
 - **课程**：授课教师必须存在、名称唯一、最大人数不得小于已选人数；删除课程在事务中级联删除选课与成绩。
 - **成绩**：学生与课程必须存在、同一学生同一课程不可重复录入；录入时在事务中补选课记录、刷新课程已选人数并写入成绩；修改 / 删除同步选课与人数。
 - 列表查询均为手写 XML 关联查询：学生 / 教师带出班级名称，课程带出教师姓名，成绩带出学生姓名与课程名称，班级带出学生人数。
@@ -411,16 +411,16 @@ public class CourseApiController {
 
 ### Redis 缓存与故障降级
 
-课程详情是典型的读多写少接口。系统用 Spring Cache 抽象 + Redis 实现对该接口做缓存，key 结构、TTL、序列化方式与降级策略都在 `RedisCacheConfig` 中显式定义：
+课程详情与班级详情是典型的读多写少接口。系统用 Spring Cache 抽象 + Redis 实现对这些接口做缓存，key 结构、TTL、序列化方式与降级策略都在 `RedisCacheConfig` 中显式定义：
 
 | 设计项 | 取值 | 说明 |
 |---|---|---|
-| 缓存名 | `courseDetail` | 仅课程详情使用，按业务命名 |
-| Key 结构 | `sm:cache:courseDetail::{id}` | `computePrefixWith` 统一加前缀 `sm:cache:`，实际写入如 `sm:cache:courseDetail::2` |
+| 缓存名 | `courseDetail`、`clazzDetail` | 按业务命名，两个模块互不影响 |
+| Key 结构 | `sm:cache:courseDetail::{id}`、`sm:cache:clazzDetail::{id}` | `computePrefixWith` 统一加前缀 `sm:cache:`，实际写入如 `sm:cache:clazzDetail::2` |
 | TTL | 600 秒（10 分钟） | `entryTtl(Duration.ofMinutes(10))`；读取不续期，写入或回填后重新计时 |
 | 序列化 | `StringRedisSerializer` + `GenericJackson2JsonRedisSerializer` | key 为可读字符串；value 为带 `@class` 的 JSON |
-| 空值策略 | 禁止缓存 null | `disableCachingNullValues()`；不存在的课程每次返回 404 |
-| 失效点 | PUT / DELETE `/api/courses/{id}` | `@CacheEvict(key = "#id")` 精准删除当前课程，不清空整个缓存 |
+| 空值策略 | 禁止缓存 null | `disableCachingNullValues()`；不存在的课程 / 班级每次返回 404 |
+| 失效点 | 课程 PUT / DELETE；班级 PUT / DELETE / merge，以及学生增删改、班主任调整、教师资料变更与删除 | `ClazzDetailCache` / `CourseDetailCache` 按 id 精准驱逐，合并时同时驱逐源与目标班级 |
 | 故障降级 | `CacheErrorHandler` 记录 WARN 后放行 | Redis 不可用时读写异常被吞掉并告警，请求落回数据库 |
 | 测试隔离 | test profile 改用 Caffeine | `@Profile("!test")` 不加载 Redis 配置；`application-test.yml` 指定 Caffeine（容量 1000，600 秒过期） |
 
@@ -428,7 +428,7 @@ public class CourseApiController {
 
 *图 4-1　Redis 缓存读写流程与故障降级（key / TTL / 失效 / 回源）*
 
-上半为读路径：`@Cacheable` 命中直接返回，未命中执行方法体并写回；下半为写路径：更新与删除在方法成功返回后由 `@CacheEvict` 清 key，下次读重新装载。右侧降级路径中 `CacheErrorHandler` 只记 WARN 不抛出，缓存故障表现为「变慢」而非「报错」。
+上半为读路径：`@Cacheable` 命中直接返回，未命中执行方法体并写回；下半为写路径：更新、删除与班级合并成功返回后，由 `CourseDetailCache` / `ClazzDetailCache` 按 id 清 key（事务中会注册 afterCommit 再清一次，避免旧值被并发读回填），下次读重新装载。右侧降级路径中 `CacheErrorHandler` 只记 WARN 不抛出，缓存故障表现为「变慢」而非「报错」。
 
 ### 鉴权拦截器
 

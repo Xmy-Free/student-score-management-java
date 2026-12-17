@@ -4,9 +4,12 @@ import com.wdd.studentmanager.api.clazz.dto.ClazzRequest;
 import com.wdd.studentmanager.api.clazz.service.ClazzApiService;
 import com.wdd.studentmanager.api.clazz.vo.ClazzVO;
 import com.wdd.studentmanager.common.BusinessException;
+import com.wdd.studentmanager.common.ClazzDetailCache;
 import com.wdd.studentmanager.common.ErrorCode;
 import com.wdd.studentmanager.common.PageResult;
 import com.wdd.studentmanager.mapper.ClazzApiMapper;
+import org.springframework.cache.annotation.Cacheable;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -23,9 +26,11 @@ public class ClazzApiServiceImpl implements ClazzApiService {
     private static final int MAX_SIZE = 100;
 
     private final ClazzApiMapper clazzApiMapper;
+    private final ClazzDetailCache clazzDetailCache;
 
-    public ClazzApiServiceImpl(ClazzApiMapper clazzApiMapper) {
+    public ClazzApiServiceImpl(ClazzApiMapper clazzApiMapper, ClazzDetailCache clazzDetailCache) {
         this.clazzApiMapper = clazzApiMapper;
+        this.clazzDetailCache = clazzDetailCache;
     }
 
     @Override
@@ -39,6 +44,7 @@ public class ClazzApiServiceImpl implements ClazzApiService {
     }
 
     @Override
+    @Cacheable(cacheNames = ClazzDetailCache.CACHE_NAME, key = "#id")
     public ClazzVO detail(Integer id) {
         ClazzVO clazz = clazzApiMapper.selectById(id);
         if (clazz == null) {
@@ -59,7 +65,12 @@ public class ClazzApiServiceImpl implements ClazzApiService {
         clazz.setInfo(request.getInfo());
         clazz.setCollegeId(request.getCollegeId());
         clazz.setHeadTeacherId(request.getHeadTeacherId());
-        clazzApiMapper.insertClazz(clazz);
+        try {
+            clazzApiMapper.insertClazz(clazz);
+        } catch (DuplicateKeyException ex) {
+            // 并发创建同名班级时由数据库唯一键兜底
+            throw duplicateConflict(ex);
+        }
         return clazzApiMapper.selectById(clazz.getId());
     }
 
@@ -73,7 +84,13 @@ public class ClazzApiServiceImpl implements ClazzApiService {
         ensureCollegeExists(request.getCollegeId());
         ensureHeadTeacherInCollege(request.getHeadTeacherId(), request.getCollegeId());
         ensureHeadTeacherAvailable(request.getHeadTeacherId(), id);
-        clazzApiMapper.updateClazz(id, name, request.getInfo(), request.getCollegeId(), request.getHeadTeacherId());
+        try {
+            clazzApiMapper.updateClazz(id, name, request.getInfo(), request.getCollegeId(), request.getHeadTeacherId());
+        } catch (DuplicateKeyException ex) {
+            // 并发修改为同名班级或重复分配班主任时由数据库唯一键兜底
+            throw duplicateConflict(ex);
+        }
+        clazzDetailCache.evict(id);
         return clazzApiMapper.selectById(id);
     }
 
@@ -86,6 +103,7 @@ public class ClazzApiServiceImpl implements ClazzApiService {
             throw new BusinessException(ErrorCode.CONFLICT, "班级下存在学生，无法删除，请先合并或转移");
         }
         clazzApiMapper.deleteClazz(id);
+        clazzDetailCache.evict(id);
     }
 
     @Override
@@ -97,14 +115,43 @@ public class ClazzApiServiceImpl implements ClazzApiService {
         if (sourceId.equals(targetId)) {
             throw new BusinessException(ErrorCode.BAD_REQUEST, "源班级和目标班级不能相同");
         }
-        if (clazzApiMapper.selectById(sourceId) == null) {
+        ClazzVO source = clazzApiMapper.selectById(sourceId);
+        if (source == null) {
             throw new BusinessException(ErrorCode.NOT_FOUND, "源班级不存在");
         }
-        if (clazzApiMapper.selectById(targetId) == null) {
+        ClazzVO target = clazzApiMapper.selectById(targetId);
+        if (target == null) {
             throw new BusinessException(ErrorCode.NOT_FOUND, "目标班级不存在");
+        }
+        // 学生与班主任都挂在学院下，跨学院合并会造成归属错乱
+        if (!source.getCollegeId().equals(target.getCollegeId())) {
+            throw new BusinessException(ErrorCode.CONFLICT, "不同学院的班级不能合并");
+        }
+        // 目标班级没有班主任时，把源班级班主任迁过去；两边都有则保留目标班主任
+        if (source.getHeadTeacherId() != null && target.getHeadTeacherId() == null) {
+            // 先清空源班级，避免 uk_clazz_head_teacher 在迁移瞬间产生唯一键冲突
+            clazzApiMapper.clearHeadTeacher(sourceId);
+            clazzApiMapper.updateHeadTeacher(targetId, source.getHeadTeacherId());
         }
         clazzApiMapper.moveStudents(sourceId, targetId);
         clazzApiMapper.deleteClazz(sourceId);
+        // 源班级已删除、目标班级人数发生变化，两个 key 都要失效
+        clazzDetailCache.evict(sourceId);
+        clazzDetailCache.evict(targetId);
+    }
+
+    /**
+     * 把数据库唯一键冲突翻译成可读的业务异常，避免并发场景直接暴露 500。
+     */
+    private BusinessException duplicateConflict(DuplicateKeyException ex) {
+        String message = ex.getMessage() == null ? "" : ex.getMessage();
+        if (message.contains("uk_clazz_head_teacher")) {
+            return new BusinessException(ErrorCode.CONFLICT, "该教师已担任其他班级的班主任");
+        }
+        if (message.contains("uk_clazz_name")) {
+            return new BusinessException(ErrorCode.CONFLICT, "班级名称已存在");
+        }
+        return new BusinessException(ErrorCode.CONFLICT, "班级数据冲突，请刷新后重试");
     }
 
     private void ensureNameAvailable(String name, Integer excludeId) {

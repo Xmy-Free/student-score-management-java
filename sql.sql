@@ -80,6 +80,7 @@ CREATE TABLE `s_clazz` (
   `college_id` int(5) NOT NULL,
   `head_teacher_id` int(5) DEFAULT NULL,
   PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_clazz_name` (`name`),
   UNIQUE KEY `uk_clazz_head_teacher` (`head_teacher_id`),
   KEY `clazz_college_foreign` (`college_id`),
   CONSTRAINT `clazz_college_foreign` FOREIGN KEY (`college_id`) REFERENCES `s_college` (`id`)

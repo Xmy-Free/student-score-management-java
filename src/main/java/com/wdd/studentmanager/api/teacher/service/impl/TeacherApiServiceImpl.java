@@ -5,6 +5,7 @@ import com.wdd.studentmanager.api.teacher.dto.TeacherUpdateRequest;
 import com.wdd.studentmanager.api.teacher.service.TeacherApiService;
 import com.wdd.studentmanager.api.teacher.vo.TeacherVO;
 import com.wdd.studentmanager.common.BusinessException;
+import com.wdd.studentmanager.common.ClazzDetailCache;
 import com.wdd.studentmanager.common.CourseDetailCache;
 import com.wdd.studentmanager.common.ErrorCode;
 import com.wdd.studentmanager.common.PageResult;
@@ -29,10 +30,14 @@ public class TeacherApiServiceImpl implements TeacherApiService {
 
     private final TeacherApiMapper teacherApiMapper;
     private final CourseDetailCache courseDetailCache;
+    private final ClazzDetailCache clazzDetailCache;
 
-    public TeacherApiServiceImpl(TeacherApiMapper teacherApiMapper, CourseDetailCache courseDetailCache) {
+    public TeacherApiServiceImpl(TeacherApiMapper teacherApiMapper,
+                                 CourseDetailCache courseDetailCache,
+                                 ClazzDetailCache clazzDetailCache) {
         this.teacherApiMapper = teacherApiMapper;
         this.courseDetailCache = courseDetailCache;
+        this.clazzDetailCache = clazzDetailCache;
     }
 
     @Override
@@ -100,6 +105,8 @@ public class TeacherApiServiceImpl implements TeacherApiService {
         teacher.setEducation(checkEducation(request.getEducation()));
         teacher.setPhoto(request.getPhoto());
         teacherApiMapper.updateTeacher(teacher);
+        // 教师姓名等信息会出现在班级详情的 headTeacherName 中
+        clazzDetailCache.evict(teacherApiMapper.findHeadClazzIdByTeacherId(id));
         return teacherApiMapper.findVOById(id);
     }
 
@@ -109,6 +116,7 @@ public class TeacherApiServiceImpl implements TeacherApiService {
         if (teacherApiMapper.findVOById(id) == null) {
             throw new BusinessException(ErrorCode.NOT_FOUND, "教师不存在");
         }
+        Integer headClazzId = teacherApiMapper.findHeadClazzIdByTeacherId(id);
         if (teacherApiMapper.countCourseByTeacherId(id) > 0) {
             if (!force) {
                 throw new BusinessException(ErrorCode.CONFLICT, "该教师存在授课课程，请先转移或使用 force=true");
@@ -120,6 +128,8 @@ public class TeacherApiServiceImpl implements TeacherApiService {
             courseDetailCache.evictAll();
         }
         teacherApiMapper.deleteTeacherById(id);
+        // 外键 ON DELETE SET NULL 会清空班主任字段，缓存需要同步失效
+        clazzDetailCache.evict(headClazzId);
     }
 
     @Override
@@ -145,6 +155,7 @@ public class TeacherApiServiceImpl implements TeacherApiService {
             throw new BusinessException(ErrorCode.CONFLICT, "该班级已有班主任，请先解除原班主任");
         }
         teacherApiMapper.assignHeadTeacher(clazzId, id);
+        clazzDetailCache.evict(clazzId);
         return teacherApiMapper.findVOById(id);
     }
 
@@ -154,7 +165,9 @@ public class TeacherApiServiceImpl implements TeacherApiService {
         if (teacherApiMapper.findVOById(id) == null) {
             throw new BusinessException(ErrorCode.NOT_FOUND, "教师不存在");
         }
+        Integer clazzId = teacherApiMapper.findHeadClazzIdByTeacherId(id);
         teacherApiMapper.clearHeadTeacherByTeacherId(id);
+        clazzDetailCache.evict(clazzId);
         return teacherApiMapper.findVOById(id);
     }
 

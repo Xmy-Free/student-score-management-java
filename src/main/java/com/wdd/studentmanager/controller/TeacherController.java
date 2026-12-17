@@ -1,5 +1,6 @@
 package com.wdd.studentmanager.controller;
 
+import com.wdd.studentmanager.common.ClazzDetailCache;
 import com.wdd.studentmanager.domain.Teacher;
 import com.wdd.studentmanager.service.TeacherService;
 import com.wdd.studentmanager.util.*;
@@ -31,6 +32,8 @@ public class TeacherController {
 
     @Autowired
     private TeacherService teacherService;
+    @Autowired
+    private ClazzDetailCache clazzDetailCache;
 
 
     @RequestMapping("/teacher_list")
@@ -100,6 +103,8 @@ public class TeacherController {
             }
             int count = teacherService.deleteTeacher(data.getIds());
             if(count > 0){
+                // 删除教师会通过外键置空班主任，班级详情缓存整体失效
+                clazzDetailCache.evictAll();
                 ajaxResult.setSuccess(true);
                 ajaxResult.setMessage("删除成功");
             }else{
@@ -224,6 +229,8 @@ public class TeacherController {
         try{
             int count = teacherService.editTeacher(teacher);
             if(count > 0){
+                // 教师姓名会出现在班级详情的班主任字段中
+                clazzDetailCache.evictAll();
                 ajaxResult.setSuccess(true);
                 ajaxResult.setMessage("修改成功");
             }else{
