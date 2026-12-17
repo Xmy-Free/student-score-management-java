@@ -5,11 +5,11 @@ import com.wdd.studentmanager.api.course.dto.CourseUpdateRequest;
 import com.wdd.studentmanager.api.course.service.CourseApiService;
 import com.wdd.studentmanager.api.course.vo.CourseVO;
 import com.wdd.studentmanager.common.BusinessException;
+import com.wdd.studentmanager.common.CourseDetailCache;
 import com.wdd.studentmanager.common.ErrorCode;
 import com.wdd.studentmanager.common.PageResult;
 import com.wdd.studentmanager.domain.Course;
 import com.wdd.studentmanager.mapper.CourseApiMapper;
-import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -27,9 +27,11 @@ public class CourseApiServiceImpl implements CourseApiService {
     private static final int MAX_PAGE_SIZE = 100;
 
     private final CourseApiMapper courseApiMapper;
+    private final CourseDetailCache courseDetailCache;
 
-    public CourseApiServiceImpl(CourseApiMapper courseApiMapper) {
+    public CourseApiServiceImpl(CourseApiMapper courseApiMapper, CourseDetailCache courseDetailCache) {
         this.courseApiMapper = courseApiMapper;
+        this.courseDetailCache = courseDetailCache;
     }
 
     @Override
@@ -47,7 +49,7 @@ public class CourseApiServiceImpl implements CourseApiService {
     }
 
     @Override
-    @Cacheable(cacheNames = "courseDetail", key = "#id")
+    @Cacheable(cacheNames = CourseDetailCache.CACHE_NAME, key = "#id")
     public CourseVO detail(Integer id) {
         CourseVO course = courseApiMapper.findById(id);
         if (course == null) {
@@ -73,7 +75,6 @@ public class CourseApiServiceImpl implements CourseApiService {
 
     @Override
     @Transactional
-    @CacheEvict(cacheNames = "courseDetail", key = "#id")
     public CourseVO update(Integer id, CourseUpdateRequest request) {
         CourseVO current = courseApiMapper.findById(id);
         if (current == null) {
@@ -97,12 +98,12 @@ public class CourseApiServiceImpl implements CourseApiService {
         course.setMaxNum(request.getMaxNum());
         course.setInfo(request.getInfo());
         courseApiMapper.updateCourse(course);
+        courseDetailCache.evict(id);
         return courseApiMapper.findById(id);
     }
 
     @Override
     @Transactional
-    @CacheEvict(cacheNames = "courseDetail", key = "#id")
     public void delete(Integer id) {
         if (courseApiMapper.findById(id) == null) {
             throw new BusinessException(ErrorCode.NOT_FOUND, "课程不存在");
@@ -110,6 +111,7 @@ public class CourseApiServiceImpl implements CourseApiService {
         courseApiMapper.deleteScoresByCourseId(id);
         courseApiMapper.deleteSelectedCoursesByCourseId(id);
         courseApiMapper.deleteCourseById(id);
+        courseDetailCache.evict(id);
     }
 
     private void validateTeacher(Integer teacherId) {

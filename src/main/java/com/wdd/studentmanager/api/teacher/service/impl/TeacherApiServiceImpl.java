@@ -5,6 +5,7 @@ import com.wdd.studentmanager.api.teacher.dto.TeacherUpdateRequest;
 import com.wdd.studentmanager.api.teacher.service.TeacherApiService;
 import com.wdd.studentmanager.api.teacher.vo.TeacherVO;
 import com.wdd.studentmanager.common.BusinessException;
+import com.wdd.studentmanager.common.CourseDetailCache;
 import com.wdd.studentmanager.common.ErrorCode;
 import com.wdd.studentmanager.common.PageResult;
 import com.wdd.studentmanager.domain.Teacher;
@@ -27,9 +28,11 @@ public class TeacherApiServiceImpl implements TeacherApiService {
     private static final Set<String> EDUCATIONS = Set.of("专科", "本科", "硕士", "博士");
 
     private final TeacherApiMapper teacherApiMapper;
+    private final CourseDetailCache courseDetailCache;
 
-    public TeacherApiServiceImpl(TeacherApiMapper teacherApiMapper) {
+    public TeacherApiServiceImpl(TeacherApiMapper teacherApiMapper, CourseDetailCache courseDetailCache) {
         this.teacherApiMapper = teacherApiMapper;
+        this.courseDetailCache = courseDetailCache;
     }
 
     @Override
@@ -113,6 +116,7 @@ public class TeacherApiServiceImpl implements TeacherApiService {
             teacherApiMapper.deleteScoresByTeacherId(id);
             teacherApiMapper.deleteSelectedCourseByTeacherId(id);
             teacherApiMapper.deleteCoursesByTeacherId(id);
+            courseDetailCache.evictAll();
         }
         teacherApiMapper.deleteTeacherById(id);
     }

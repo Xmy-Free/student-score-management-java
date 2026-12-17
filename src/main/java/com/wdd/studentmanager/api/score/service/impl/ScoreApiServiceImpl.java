@@ -5,6 +5,7 @@ import com.wdd.studentmanager.api.score.dto.ScoreUpdateRequest;
 import com.wdd.studentmanager.api.score.service.ScoreApiService;
 import com.wdd.studentmanager.api.score.vo.ScoreVO;
 import com.wdd.studentmanager.common.BusinessException;
+import com.wdd.studentmanager.common.CourseDetailCache;
 import com.wdd.studentmanager.common.ErrorCode;
 import com.wdd.studentmanager.common.PageResult;
 import com.wdd.studentmanager.domain.Score;
@@ -24,9 +25,11 @@ public class ScoreApiServiceImpl implements ScoreApiService {
     private static final int MAX_PAGE_SIZE = 100;
 
     private final ScoreApiMapper scoreApiMapper;
+    private final CourseDetailCache courseDetailCache;
 
-    public ScoreApiServiceImpl(ScoreApiMapper scoreApiMapper) {
+    public ScoreApiServiceImpl(ScoreApiMapper scoreApiMapper, CourseDetailCache courseDetailCache) {
         this.scoreApiMapper = scoreApiMapper;
+        this.courseDetailCache = courseDetailCache;
     }
 
     @Override
@@ -65,6 +68,7 @@ public class ScoreApiServiceImpl implements ScoreApiService {
             scoreApiMapper.insertSelectedCourse(request.getStudentId(), request.getCourseId());
         }
         scoreApiMapper.refreshCourseSelectedNum(request.getCourseId());
+        courseDetailCache.evict(request.getCourseId());
 
         Score score = new Score();
         score.setStudentId(request.getStudentId());
@@ -102,6 +106,9 @@ public class ScoreApiServiceImpl implements ScoreApiService {
             detachSelectedCourseIfEmpty(current.getStudentId(), current.getCourseId());
             ensureSelectedCourse(request.getStudentId(), request.getCourseId());
         }
+        // 修改成绩可能变更课程，旧课程与新课程的详情缓存都要失效
+        courseDetailCache.evict(current.getCourseId());
+        courseDetailCache.evict(request.getCourseId());
         return scoreApiMapper.findById(id);
     }
 
@@ -114,6 +121,7 @@ public class ScoreApiServiceImpl implements ScoreApiService {
         }
         scoreApiMapper.deleteScore(id);
         detachSelectedCourseIfEmpty(current.getStudentId(), current.getCourseId());
+        courseDetailCache.evict(current.getCourseId());
     }
 
     /** 该学生该课程已无任何成绩时，清理选课关系并刷新课程已选人数 */

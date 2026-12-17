@@ -123,6 +123,60 @@ class CourseApiTests {
                 "SELECT selected_num FROM s_course WHERE id = ?", Integer.class, id));
     }
 
+    // ==================== 缓存一致性 ====================
+
+    @Test
+    @DisplayName("课程详情缓存后录入/删除成绩，详情已选人数立即失效刷新")
+    void detailCacheEvictedWhenScoreChangesSelectedNum() throws Exception {
+        MockHttpSession admin = login("admin", "123456", "1");
+        int teacherId = firstTeacherId();
+        int id = createCourse(admin, uniqueName("缓存人数课"), teacherId, 50);
+        int studentId = jdbcTemplate.queryForObject(
+                "SELECT id FROM s_student ORDER BY id LIMIT 1", Integer.class);
+
+        // 第一次读：写入缓存 selectedNum=0
+        mockMvc.perform(get("/api/courses/" + id).session(admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.selectedNum").value(0));
+
+        // 成绩服务录入成绩并刷新 selected_num，必须同步失效课程详情缓存
+        MvcResult created = mockMvc.perform(post("/api/scores").contentType(MediaType.APPLICATION_JSON)
+                        .content(json(scoreBody(studentId, id, 88, "缓存回归")))
+                        .session(admin))
+                .andExpect(status().isCreated())
+                .andReturn();
+        int scoreId = dataId(created);
+
+        mockMvc.perform(get("/api/courses/" + id).session(admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.selectedNum").value(1));
+
+        // 删除成绩后缓存同样失效，人数回到 0
+        mockMvc.perform(delete("/api/scores/" + scoreId).session(admin))
+                .andExpect(status().isNoContent());
+        mockMvc.perform(get("/api/courses/" + id).session(admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.selectedNum").value(0));
+    }
+
+    @Test
+    @DisplayName("课程详情缓存后被教师 force 级联删除，详情返回 404 而非缓存旧值")
+    void detailCacheEvictedWhenTeacherForceDeletesCourses() throws Exception {
+        MockHttpSession admin = login("admin", "123456", "1");
+        int teacherId = createTeacher(admin, "课程缓存师" + System.nanoTime());
+        int id = createCourse(admin, uniqueName("级联缓存课"), teacherId, 50);
+
+        mockMvc.perform(get("/api/courses/" + id).session(admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.teacherId").value(teacherId));
+
+        mockMvc.perform(delete("/api/teachers/" + teacherId).param("force", "true").session(admin))
+                .andExpect(status().isNoContent());
+        mockMvc.perform(get("/api/courses/" + id).session(admin))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value(404));
+    }
+
     // ==================== 工具方法 ====================
 
     private MockHttpSession login(String username, String password, String type) throws Exception {
@@ -152,6 +206,15 @@ class CourseApiTests {
         return body;
     }
 
+    private Map<String, Object> scoreBody(int studentId, int courseId, Object score, String remark) {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("studentId", studentId);
+        body.put("courseId", courseId);
+        body.put("score", score);
+        body.put("remark", remark);
+        return body;
+    }
+
     private String json(Object object) throws Exception {
         return objectMapper.writeValueAsString(object);
     }
@@ -173,6 +236,20 @@ class CourseApiTests {
     private int firstTeacherId() {
         Integer id = jdbcTemplate.queryForObject("SELECT id FROM s_teacher ORDER BY id LIMIT 1", Integer.class);
         return id == null ? 0 : id;
+    }
+
+    private int createTeacher(MockHttpSession session, String username) throws Exception {
+        Integer collegeId = jdbcTemplate.queryForObject("SELECT id FROM s_college ORDER BY id LIMIT 1", Integer.class);
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("username", username);
+        body.put("password", "123456");
+        body.put("collegeId", collegeId);
+        body.put("sex", "男");
+        MvcResult result = mockMvc.perform(post("/api/teachers").contentType(MediaType.APPLICATION_JSON)
+                        .content(json(body)).session(session))
+                .andExpect(status().isCreated())
+                .andReturn();
+        return dataId(result);
     }
 
     private String uniqueName(String prefix) {

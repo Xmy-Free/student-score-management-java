@@ -5,6 +5,7 @@ import com.wdd.studentmanager.api.student.dto.StudentUpdateRequest;
 import com.wdd.studentmanager.api.student.service.StudentApiService;
 import com.wdd.studentmanager.api.student.vo.StudentVO;
 import com.wdd.studentmanager.common.BusinessException;
+import com.wdd.studentmanager.common.CourseDetailCache;
 import com.wdd.studentmanager.common.ErrorCode;
 import com.wdd.studentmanager.common.PageResult;
 import com.wdd.studentmanager.domain.Student;
@@ -24,9 +25,11 @@ import java.util.List;
 public class StudentApiServiceImpl implements StudentApiService {
 
     private final StudentApiMapper studentApiMapper;
+    private final CourseDetailCache courseDetailCache;
 
-    public StudentApiServiceImpl(StudentApiMapper studentApiMapper) {
+    public StudentApiServiceImpl(StudentApiMapper studentApiMapper, CourseDetailCache courseDetailCache) {
         this.studentApiMapper = studentApiMapper;
+        this.courseDetailCache = courseDetailCache;
     }
 
     @Override
@@ -108,6 +111,7 @@ public class StudentApiServiceImpl implements StudentApiService {
         studentApiMapper.deleteScoresByStudentId(id);
         studentApiMapper.deleteSelectedCoursesByStudentId(id);
         studentApiMapper.refreshAllSelectedNum();
+        courseDetailCache.evictAll();
         studentApiMapper.deleteStudentById(id);
     }
 

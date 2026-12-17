@@ -1,5 +1,6 @@
 package com.wdd.studentmanager.service.Impl;
 
+import com.wdd.studentmanager.common.CourseDetailCache;
 import com.wdd.studentmanager.domain.Student;
 import com.wdd.studentmanager.mapper.StudenetMapper;
 import com.wdd.studentmanager.service.StudentService;
@@ -22,6 +23,8 @@ public class StudentServiceImpl implements StudentService {
 
     @Autowired
     private StudenetMapper studenetMapper;
+    @Autowired
+    private CourseDetailCache courseDetailCache;
 
     @Override
     public PageBean<Student> queryPage(Map<String, Object> paramMap) {
@@ -49,6 +52,7 @@ public class StudentServiceImpl implements StudentService {
         studenetMapper.deleteAttendanceByStudentIds(ids);
         studenetMapper.deleteLeaveByStudentIds(ids);
         studenetMapper.refreshAllSelectedNum();
+        courseDetailCache.evictAll();
         return studenetMapper.deleteStudent(ids);
     }
 
