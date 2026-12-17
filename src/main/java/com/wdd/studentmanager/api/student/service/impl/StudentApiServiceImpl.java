@@ -5,6 +5,7 @@ import com.wdd.studentmanager.api.student.dto.StudentUpdateRequest;
 import com.wdd.studentmanager.api.student.service.StudentApiService;
 import com.wdd.studentmanager.api.student.vo.StudentVO;
 import com.wdd.studentmanager.common.BusinessException;
+import com.wdd.studentmanager.common.ClazzDetailCache;
 import com.wdd.studentmanager.common.CourseDetailCache;
 import com.wdd.studentmanager.common.ErrorCode;
 import com.wdd.studentmanager.common.PageResult;
@@ -26,10 +27,14 @@ public class StudentApiServiceImpl implements StudentApiService {
 
     private final StudentApiMapper studentApiMapper;
     private final CourseDetailCache courseDetailCache;
+    private final ClazzDetailCache clazzDetailCache;
 
-    public StudentApiServiceImpl(StudentApiMapper studentApiMapper, CourseDetailCache courseDetailCache) {
+    public StudentApiServiceImpl(StudentApiMapper studentApiMapper,
+                                 CourseDetailCache courseDetailCache,
+                                 ClazzDetailCache clazzDetailCache) {
         this.studentApiMapper = studentApiMapper;
         this.courseDetailCache = courseDetailCache;
+        this.clazzDetailCache = clazzDetailCache;
     }
 
     @Override
@@ -75,13 +80,16 @@ public class StudentApiServiceImpl implements StudentApiService {
         student.setQq(request.getQq());
         student.setPhoto(request.getPhoto());
         studentApiMapper.insertStudent(student);
+        // 班级人数发生变化，失效对应班级的详情缓存
+        clazzDetailCache.evict(request.getClazzId());
 
         return getById(student.getId());
     }
 
     @Override
     public StudentVO update(Integer id, StudentUpdateRequest request) {
-        if (studentApiMapper.selectById(id) == null) {
+        StudentVO existing = studentApiMapper.selectById(id);
+        if (existing == null) {
             throw new BusinessException(ErrorCode.NOT_FOUND, "学生不存在");
         }
         assertClazzExists(request.getClazzId());
@@ -98,13 +106,17 @@ public class StudentApiServiceImpl implements StudentApiService {
         student.setQq(request.getQq());
         student.setPhoto(request.getPhoto());
         studentApiMapper.updateStudent(student);
+        // 转班时原班级与新班级的人数都发生变化
+        clazzDetailCache.evict(existing.getClazzId());
+        clazzDetailCache.evict(request.getClazzId());
 
         return getById(id);
     }
 
     @Override
     public void delete(Integer id) {
-        if (studentApiMapper.selectById(id) == null) {
+        StudentVO existing = studentApiMapper.selectById(id);
+        if (existing == null) {
             throw new BusinessException(ErrorCode.NOT_FOUND, "学生不存在");
         }
         // 同一事务内按外键依赖顺序删除，任一步失败整体回滚
@@ -113,6 +125,7 @@ public class StudentApiServiceImpl implements StudentApiService {
         studentApiMapper.refreshAllSelectedNum();
         courseDetailCache.evictAll();
         studentApiMapper.deleteStudentById(id);
+        clazzDetailCache.evict(existing.getClazzId());
     }
 
     private void assertClazzExists(Integer clazzId) {
