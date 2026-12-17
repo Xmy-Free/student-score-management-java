@@ -90,6 +90,7 @@ public class ClazzApiServiceImpl implements ClazzApiService {
             // 并发修改为同名班级或重复分配班主任时由数据库唯一键兜底
             throw duplicateConflict(ex);
         }
+        clazzDetailCache.evict(id);
         return clazzApiMapper.selectById(id);
     }
 
@@ -102,6 +103,7 @@ public class ClazzApiServiceImpl implements ClazzApiService {
             throw new BusinessException(ErrorCode.CONFLICT, "班级下存在学生，无法删除，请先合并或转移");
         }
         clazzApiMapper.deleteClazz(id);
+        clazzDetailCache.evict(id);
     }
 
     @Override
@@ -121,6 +123,9 @@ public class ClazzApiServiceImpl implements ClazzApiService {
         }
         clazzApiMapper.moveStudents(sourceId, targetId);
         clazzApiMapper.deleteClazz(sourceId);
+        // 源班级已删除、目标班级人数发生变化，两个 key 都要失效
+        clazzDetailCache.evict(sourceId);
+        clazzDetailCache.evict(targetId);
     }
 
     /**
