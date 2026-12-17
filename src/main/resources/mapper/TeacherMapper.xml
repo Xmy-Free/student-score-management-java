@@ -90,15 +90,17 @@
 
 
     <select id="findById" parameterType="int" resultMap="TeacherInfo">
-        select t.*, co.name as college_name
+        select t.*, co.name as college_name, hc.name as head_clazz_name
         from s_teacher t left join s_college co on co.id = t.college_id
+        left join s_clazz hc on hc.head_teacher_id = t.id
         where t.id = #{tid}
     </select>
 
 
     <select id="findByTeacher" parameterType="Teacher" resultMap="TeacherInfo">
-        select t.*, co.name as college_name
+        select t.*, co.name as college_name, hc.name as head_clazz_name
         from s_teacher t left join s_college co on co.id = t.college_id
+        left join s_clazz hc on hc.head_teacher_id = t.id
         where t.username = #{username} and t.password = #{password}
     </select>
 

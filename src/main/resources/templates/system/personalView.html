@@ -22,7 +22,9 @@
                        sexText=${ut == '2' ? (student?.sex ?: '') : (ut == '3' ? (teacher?.sex ?: '') : '')},
                        phoneText=${ut == '2' ? (student?.mobile ?: '') : (ut == '3' ? (teacher?.mobile ?: '') : '')},
                        qqText=${ut == '2' ? (student?.qq ?: '') : (ut == '3' ? (teacher?.qq ?: '') : '')},
-                       clazzId=${ut == '2' ? (student?.clazzId ?: 0) : (ut == '3' ? (teacher?.clazzId ?: 0) : 0)}"
+                       clazzId=${ut == '2' ? (student?.clazzId ?: 0) : 0},
+                       collegeText=${ut == '3' ? (teacher?.collegeName ?: '') : ''},
+                       headClazzText=${ut == '3' ? (teacher?.headClazzName ?: '') : ''}"
               th:attr="data-usertype=${ut},
                        data-clazz-list=@{/clazz/getClazzList},
                        data-password-api=@{/system/editPassword},
@@ -119,11 +121,19 @@
                                         <span>QQ</span>
                                         <span th:text="${#strings.isEmpty(qqText) ? '未填写' : qqText}">未填写</span>
                                     </div>
-                                    <div class="stat-row" th:if="${isStudent or isTeacher}">
+                                    <div class="stat-row" th:if="${isStudent}">
                                         <span>所属班级</span>
                                         <span id="clazzValue"
                                               th:attr="data-clazz-id=${clazzId}"
                                               th:text="${clazzId != null and clazzId > 0 ? '加载中…' : '未填写'}">未填写</span>
+                                    </div>
+                                    <div class="stat-row" th:if="${isTeacher}">
+                                        <span>所属学院</span>
+                                        <span th:text="${#strings.isEmpty(collegeText) ? '未填写' : collegeText}">未填写</span>
+                                    </div>
+                                    <div class="stat-row" th:if="${isTeacher}">
+                                        <span>班主任班级</span>
+                                        <span th:text="${#strings.isEmpty(headClazzText) ? '未填写' : headClazzText}">未填写</span>
                                     </div>
                                 </div>
                             </div>
