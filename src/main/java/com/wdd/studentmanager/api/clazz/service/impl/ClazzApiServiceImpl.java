@@ -7,6 +7,7 @@ import com.wdd.studentmanager.common.BusinessException;
 import com.wdd.studentmanager.common.ErrorCode;
 import com.wdd.studentmanager.common.PageResult;
 import com.wdd.studentmanager.mapper.ClazzApiMapper;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -59,7 +60,12 @@ public class ClazzApiServiceImpl implements ClazzApiService {
         clazz.setInfo(request.getInfo());
         clazz.setCollegeId(request.getCollegeId());
         clazz.setHeadTeacherId(request.getHeadTeacherId());
-        clazzApiMapper.insertClazz(clazz);
+        try {
+            clazzApiMapper.insertClazz(clazz);
+        } catch (DuplicateKeyException ex) {
+            // 并发创建同名班级时由数据库唯一键兜底
+            throw duplicateConflict(ex);
+        }
         return clazzApiMapper.selectById(clazz.getId());
     }
 
@@ -73,7 +79,12 @@ public class ClazzApiServiceImpl implements ClazzApiService {
         ensureCollegeExists(request.getCollegeId());
         ensureHeadTeacherInCollege(request.getHeadTeacherId(), request.getCollegeId());
         ensureHeadTeacherAvailable(request.getHeadTeacherId(), id);
-        clazzApiMapper.updateClazz(id, name, request.getInfo(), request.getCollegeId(), request.getHeadTeacherId());
+        try {
+            clazzApiMapper.updateClazz(id, name, request.getInfo(), request.getCollegeId(), request.getHeadTeacherId());
+        } catch (DuplicateKeyException ex) {
+            // 并发修改为同名班级或重复分配班主任时由数据库唯一键兜底
+            throw duplicateConflict(ex);
+        }
         return clazzApiMapper.selectById(id);
     }
 
@@ -105,6 +116,20 @@ public class ClazzApiServiceImpl implements ClazzApiService {
         }
         clazzApiMapper.moveStudents(sourceId, targetId);
         clazzApiMapper.deleteClazz(sourceId);
+    }
+
+    /**
+     * 把数据库唯一键冲突翻译成可读的业务异常，避免并发场景直接暴露 500。
+     */
+    private BusinessException duplicateConflict(DuplicateKeyException ex) {
+        String message = ex.getMessage() == null ? "" : ex.getMessage();
+        if (message.contains("uk_clazz_head_teacher")) {
+            return new BusinessException(ErrorCode.CONFLICT, "该教师已担任其他班级的班主任");
+        }
+        if (message.contains("uk_clazz_name")) {
+            return new BusinessException(ErrorCode.CONFLICT, "班级名称已存在");
+        }
+        return new BusinessException(ErrorCode.CONFLICT, "班级数据冲突，请刷新后重试");
     }
 
     private void ensureNameAvailable(String name, Integer excludeId) {
