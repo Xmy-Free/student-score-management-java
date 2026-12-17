@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{redesign/fragments/shell :: head(${pageTitle})}"></head>
+<body class="app-body" data-page="students"
+      th:attr="data-role=${role},data-student=${isStudent},data-admin=${isAdmin},data-name=${userName}">
+<a class="skip-link" href="#mainContent">跳到主要内容</a>
+
+<div class="app-shell">
+  <aside th:replace="~{redesign/fragments/shell :: sidebar}"></aside>
+  <div class="app-main">
+    <header th:replace="~{redesign/fragments/shell :: topbar}"></header>
+
+    <main class="page" id="mainContent">
+      <!-- 学生：我的信息（只读，服务端渲染） -->
+      <div th:if="${isStudent}">
+        <div class="page-head">
+          <div>
+            <h1 class="page-title">我的信息</h1>
+            <p class="page-subtitle">查看我的学籍与联系方式。</p>
+          </div>
+        </div>
+        <section class="panel list-panel" aria-label="我的学籍信息">
+          <div class="table-scroll" tabindex="0" role="region" aria-label="我的学籍信息，可横向滚动">
+            <table class="data-table data-table--self" aria-label="我的学籍信息">
+              <thead>
+                <tr><th>学号</th><th>姓名</th><th>电话</th><th>QQ</th><th>班级</th><th>照片</th></tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td class="mono" th:text="${selfSn}">—</td>
+                  <td><span class="cell-strong" th:text="${selfName}">—</span></td>
+                  <td class="tabnum" th:text="${!#strings.isEmpty(selfMobile) ? selfMobile : '—'}">—</td>
+                  <td class="tabnum" th:text="${!#strings.isEmpty(selfQq) ? selfQq : '—'}">—</td>
+                  <td th:text="${!#strings.isEmpty(selfClazz) ? selfClazz : '未分班'}">—</td>
+                  <td><span class="photo-tile tint-brand" aria-hidden="true" th:text="${userInitial}">张</span></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+
+      <!-- 管理员 / 教师：学生管理 -->
+      <div th:unless="${isStudent}">
+        <div class="page-head">
+          <div>
+            <h1 class="page-title">学生管理</h1>
+            <p class="page-subtitle">维护学生档案、班级归属与联系方式，支持照片资料与批量操作。</p>
+          </div>
+          <div class="page-actions">
+            <button class="btn btn-primary" id="btnAdd" type="button">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+              新增学生
+            </button>
+          </div>
+        </div>
+
+        <section class="panel list-panel" aria-label="学生列表">
+          <div class="toolbar">
+            <label class="search-field" for="searchInput">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.3"/><path d="m15.8 15.8 4.2 4.2"/></svg>
+              <input class="input" id="searchInput" type="search" placeholder="搜索学生姓名" aria-label="搜索学生姓名" autocomplete="off">
+            </label>
+            <select class="select" id="clazzFilter" aria-label="按班级筛选">
+              <option value="">全部班级</option>
+            </select>
+            <span class="toolbar-spacer"></span>
+            <button class="btn btn-ghost btn-icon" id="btnRefresh" type="button" title="刷新" aria-label="刷新学生列表">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.5 4.8v4.4h-4.4"/></svg>
+            </button>
+            <button class="btn btn-danger-ghost" id="btnBulkDelete" type="button" disabled th:if="${isAdmin}">批量删除</button>
+          </div>
+
+          <div class="table-scroll" tabindex="0" role="region" aria-label="学生列表，可横向滚动">
+            <table class="data-table data-table--students" id="studentTable" aria-label="学生列表">
+              <thead>
+                <tr>
+                  <th class="col-check" th:if="${isAdmin}"><input class="check" id="checkAll" type="checkbox" aria-label="全选当前页"></th>
+                  <th>学号</th>
+                  <th>姓名</th>
+                  <th>电话</th>
+                  <th>QQ</th>
+                  <th>班级</th>
+                  <th>照片</th>
+                  <th class="col-actions">操作</th>
+                </tr>
+              </thead>
+              <tbody id="studentBody"></tbody>
+            </table>
+          </div>
+
+          <div class="pagination-bar">
+            <span class="table-summary" id="tableSummary"></span>
+            <nav class="pagination" id="pager" aria-label="学生列表分页"></nav>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+</div>
+
+<div th:replace="~{redesign/fragments/shell :: overlay}"></div>
+<div class="toast-root" id="toastRoot" aria-live="polite" aria-atomic="false"></div>
+
+<script th:src="@{/redesign/assets/js/integrated/api.js}"></script>
+<script th:src="@{/redesign/assets/js/integrated/shell.js}"></script>
+<script th:src="@{/redesign/assets/js/integrated/students.js}"></script>
+</body>
+</html>
