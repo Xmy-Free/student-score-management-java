@@ -272,7 +272,7 @@ public class ScoreController {
             score.setStudentId(student.getId());
         }
         try {
-            response.setHeader("Content-Disposition", "attachment;filename="+ URLEncoder.encode("score_list_sid_"+score.getStudentId()+"_cid_"+score.getStudentId()+".xls", "UTF-8"));
+            response.setHeader("Content-Disposition", "attachment;filename="+ URLEncoder.encode("score_list_sid_"+score.getStudentId()+"_cid_"+score.getCourseId()+".xls", "UTF-8"));
             response.setHeader("Connection", "close");
             response.setHeader("Content-Type", "application/octet-stream");
             ServletOutputStream outputStream = response.getOutputStream();
