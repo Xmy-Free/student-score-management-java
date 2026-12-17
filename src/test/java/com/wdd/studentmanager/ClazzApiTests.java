@@ -257,6 +257,27 @@ class ClazzApiTests {
         assertNull(cache().get(id), "旧版页面写接口也应驱逐 clazzDetail 缓存");
     }
 
+    @Test
+    @DisplayName("超大页码不会整型溢出，size 会被限制在 100 以内")
+    void pageBoundariesAreSafe() throws Exception {
+        MockHttpSession admin = login("admin", "123456", "1");
+
+        mockMvc.perform(get("/api/classes")
+                        .param("page", String.valueOf(Integer.MAX_VALUE))
+                        .param("size", "100")
+                        .session(admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(200))
+                .andExpect(jsonPath("$.data.records").isEmpty());
+
+        mockMvc.perform(get("/api/classes")
+                        .param("page", "1")
+                        .param("size", "1000")
+                        .session(admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.size").value(100));
+    }
+
     private Cache cache() {
         Cache cache = cacheManager.getCache(ClazzDetailCache.CACHE_NAME);
         assertNotNull(cache, "clazzDetail 缓存应已创建");

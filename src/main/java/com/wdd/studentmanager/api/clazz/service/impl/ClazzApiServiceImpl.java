@@ -13,6 +13,7 @@ import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Collections;
 import java.util.List;
 
 /**
@@ -38,8 +39,12 @@ public class ClazzApiServiceImpl implements ClazzApiService {
         int safePage = page < 1 ? DEFAULT_PAGE : page;
         int safeSize = size < 1 ? DEFAULT_SIZE : Math.min(size, MAX_SIZE);
         String keyword = (name == null || name.trim().isEmpty()) ? null : name.trim();
+        // 用 long 计算偏移量，避免超大页码时 int 溢出成负数导致 SQL 报错
+        long offset = (long) (safePage - 1) * safeSize;
         long total = clazzApiMapper.countPage(keyword);
-        List<ClazzVO> records = clazzApiMapper.selectPage(keyword, (safePage - 1) * safeSize, safeSize);
+        List<ClazzVO> records = total == 0 || offset >= total
+                ? Collections.emptyList()
+                : clazzApiMapper.selectPage(keyword, offset, safeSize);
         return new PageResult<>(records, total, safePage, safeSize);
     }
 

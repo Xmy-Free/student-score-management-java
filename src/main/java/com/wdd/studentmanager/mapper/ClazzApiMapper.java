@@ -11,7 +11,7 @@ import java.util.List;
 public interface ClazzApiMapper {
 
     List<ClazzVO> selectPage(@Param("name") String name,
-                             @Param("offset") int offset,
+                             @Param("offset") long offset,
                              @Param("limit") int limit);
 
     long countPage(@Param("name") String name);
