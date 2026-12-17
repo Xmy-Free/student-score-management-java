@@ -23,6 +23,9 @@ import java.util.List;
 @Service
 public class CourseApiServiceImpl implements CourseApiService {
 
+    private static final int DEFAULT_PAGE_SIZE = 10;
+    private static final int MAX_PAGE_SIZE = 100;
+
     private final CourseApiMapper courseApiMapper;
 
     public CourseApiServiceImpl(CourseApiMapper courseApiMapper) {
@@ -32,12 +35,12 @@ public class CourseApiServiceImpl implements CourseApiService {
     @Override
     public PageResult<CourseVO> page(int page, int size, String name, Integer teacherId) {
         int currentPage = page < 1 ? 1 : page;
-        int pageSize = size < 1 ? 10 : size;
-        int offset = (currentPage - 1) * pageSize;
+        int pageSize = size < 1 ? DEFAULT_PAGE_SIZE : Math.min(size, MAX_PAGE_SIZE);
+        long offset = (long) (currentPage - 1) * pageSize;
         String keyword = (name == null || name.isBlank()) ? null : name.trim();
 
         long total = courseApiMapper.countCourses(keyword, teacherId);
-        List<CourseVO> records = total == 0
+        List<CourseVO> records = total == 0 || offset >= total
                 ? Collections.emptyList()
                 : courseApiMapper.queryPage(keyword, teacherId, offset, pageSize);
         return new PageResult<>(records, total, currentPage, pageSize);

@@ -13,7 +13,7 @@ public interface CourseApiMapper {
 
     List<CourseVO> queryPage(@Param("name") String name,
                              @Param("teacherId") Integer teacherId,
-                             @Param("offset") int offset,
+                             @Param("offset") long offset,
                              @Param("size") int size);
 
     long countCourses(@Param("name") String name,
