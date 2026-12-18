@@ -18,7 +18,7 @@ import java.util.*;
 
 /**
  * @Classname StudentController
- * @Description None
+ * @Description 学生管理页面控制器
  * @Date 2019/6/25 20:00
  * @Created by WDD
  */
