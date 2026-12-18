@@ -5,7 +5,7 @@ import java.util.Date;
 
 /**
  * @Classname DateFormatUtil
- * @Description None
+ * @Description 日期格式化工具
  * @Date 2019/7/2 13:22
  * @Created by WDD
  */
