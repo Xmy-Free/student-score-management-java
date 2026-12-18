@@ -8,7 +8,7 @@ import java.util.Map;
 
 /**
  * @Classname ClazzService
- * @Description None
+ * @Description 班级管理业务接口
  * @Date 2019/6/26 10:14
  * @Created by WDD
  */
