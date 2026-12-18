@@ -8,7 +8,7 @@ import java.util.Map;
 
 /**
  * @Classname StudenetMapper
- * @Description None
+ * @Description 学生数据访问接口
  * @Date 2019/6/24 20:09
  * @Created by WDD
  */
