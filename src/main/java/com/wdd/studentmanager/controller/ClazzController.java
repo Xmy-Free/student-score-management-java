@@ -55,9 +55,12 @@ public class ClazzController {
     @ResponseBody
     public Object getClazzList(@RequestParam(value = "page", defaultValue = "1")Integer page,
                                @RequestParam(value = "rows", defaultValue = "100")Integer rows, String clazzName, String from){
+        // 分页参数收敛：page 至少为 1，rows 限制在 1~100，防止超大 pagesize 全表拉取
+        int safePage = page == null || page < 1 ? 1 : page;
+        int safeRows = rows == null || rows < 1 ? 100 : Math.min(rows, 100);
         Map<String,Object> paramMap = new HashMap();
-        paramMap.put("pageno",page);
-        paramMap.put("pagesize",rows);
+        paramMap.put("pageno",safePage);
+        paramMap.put("pagesize",safeRows);
         if(!StringUtils.isEmpty(clazzName))  paramMap.put("name",clazzName);
         PageBean<Clazz> pageBean = clazzService.queryPage(paramMap);
         if(!StringUtils.isEmpty(from) && from.equals("combox")){
@@ -107,6 +110,11 @@ public class ClazzController {
         AjaxResult ajaxResult = new AjaxResult();
         try {
             List<Integer> ids = data.getIds();
+            if(ids == null || ids.isEmpty()){
+                ajaxResult.setSuccess(false);
+                ajaxResult.setMessage("请选择要删除的班级");
+                return ajaxResult;
+            }
             Iterator<Integer> iterator = ids.iterator();
             while (iterator.hasNext()){  //判断是否存在课程关联学生
                 if(!studentService.isStudentByClazzId(iterator.next())){
@@ -130,7 +138,7 @@ public class ClazzController {
         }catch (Exception e){
             e.printStackTrace();
             ajaxResult.setSuccess(false);
-            ajaxResult.setMessage("删除失败,该班级存在学生");
+            ajaxResult.setMessage(e instanceof BusinessException ? e.getMessage() : "删除失败");
         }
         return ajaxResult;
     }

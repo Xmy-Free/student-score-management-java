@@ -310,6 +310,92 @@ class ClazzApiTests {
                 .andExpect(jsonPath("$.message").value("班级名称已存在"));
     }
 
+    @Test
+    @DisplayName("REST 新增与修改会去除简介首尾空格")
+    void createAndUpdateTrimInfo() throws Exception {
+        MockHttpSession admin = login("admin", "123456", "1");
+        String suffix = suffix();
+        String name = "简介空格" + suffix;
+        Map<String, Object> spaced = new LinkedHashMap<>();
+        spaced.put("name", name);
+        spaced.put("info", "  首尾空格  ");
+        spaced.put("collegeId", 1);
+        MvcResult result = mockMvc.perform(post("/api/classes")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json(spaced))
+                        .session(admin))
+                .andExpect(status().isCreated())
+                .andReturn();
+        int id = dataId(result);
+        try {
+            mockMvc.perform(get("/api/classes/" + id).session(admin))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.info").value("首尾空格"));
+
+            // 纯空格简介 trim 后存为空串，不再原样入库
+            Map<String, Object> blank = new LinkedHashMap<>();
+            blank.put("name", name);
+            blank.put("info", "   ");
+            blank.put("collegeId", 1);
+            mockMvc.perform(put("/api/classes/" + id)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(json(blank))
+                            .session(admin))
+                    .andExpect(status().isOk());
+
+            mockMvc.perform(get("/api/classes/" + id).session(admin))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.info").value(""));
+        } finally {
+            mockMvc.perform(delete("/api/classes/" + id).session(admin))
+                    .andExpect(status().isNoContent());
+        }
+    }
+
+    @Test
+    @DisplayName("名称搜索按下划线与百分号字面匹配而不是通配符")
+    void searchEscapesLikeWildcards() throws Exception {
+        MockHttpSession admin = login("admin", "123456", "1");
+        String name = "通配_W" + suffix();
+
+        long before = total(admin, "_");
+        int id = createClazz(admin, name, 1, null);
+        try {
+            // 下划线只命中字面包含下划线的班级
+            mockMvc.perform(get("/api/classes").param("name", "_").session(admin))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.total").value(before + 1));
+
+            // 百分号按字面匹配，不再等价于查询全部
+            mockMvc.perform(get("/api/classes").param("name", "%").session(admin))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.total").value(0));
+        } finally {
+            mockMvc.perform(delete("/api/classes/" + id).session(admin))
+                    .andExpect(status().isNoContent());
+        }
+    }
+
+    @Test
+    @DisplayName("旧版删除未选择班级时返回可读提示而不是异常")
+    void legacyDeleteWithoutIdsFailsGracefully() throws Exception {
+        MockHttpSession admin = login("admin", "123456", "1");
+        mockMvc.perform(post("/clazz/deleteClazz").session(admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.message").value("请选择要删除的班级"));
+    }
+
+    private long total(MockHttpSession session, String keyword) throws Exception {
+        MvcResult result = mockMvc.perform(get("/api/classes")
+                        .param("name", keyword == null ? "" : keyword)
+                        .session(session))
+                .andExpect(status().isOk())
+                .andReturn();
+        String content = result.getResponse().getContentAsString(StandardCharsets.UTF_8);
+        return objectMapper.readTree(content).path("data").path("total").asLong();
+    }
+
     private Cache cache() {
         Cache cache = cacheManager.getCache(ClazzDetailCache.CACHE_NAME);
         assertNotNull(cache, "clazzDetail 缓存应已创建");

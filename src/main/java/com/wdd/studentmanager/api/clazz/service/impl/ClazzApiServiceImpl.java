@@ -62,6 +62,7 @@ public class ClazzApiServiceImpl implements ClazzApiService {
     @Override
     public ClazzVO create(ClazzRequest request) {
         String name = request.getName().trim();
+        String info = normalizeInfo(request.getInfo());
         ensureNameAvailable(name, null);
         ensureCollegeExists(request.getCollegeId());
         ensureHeadTeacherInCollege(request.getHeadTeacherId(), request.getCollegeId());
@@ -69,7 +70,7 @@ public class ClazzApiServiceImpl implements ClazzApiService {
 
         ClazzVO clazz = new ClazzVO();
         clazz.setName(name);
-        clazz.setInfo(request.getInfo());
+        clazz.setInfo(info);
         clazz.setCollegeId(request.getCollegeId());
         clazz.setHeadTeacherId(request.getHeadTeacherId());
         try {
@@ -91,7 +92,7 @@ public class ClazzApiServiceImpl implements ClazzApiService {
         ensureHeadTeacherAvailable(request.getHeadTeacherId(), id);
 
         try {
-            clazzApiMapper.updateClazz(id, name, request.getInfo(), request.getCollegeId(), request.getHeadTeacherId());
+            clazzApiMapper.updateClazz(id, name, normalizeInfo(request.getInfo()), request.getCollegeId(), request.getHeadTeacherId());
         } catch (DuplicateKeyException ex) {
             throw duplicateConflict(ex);
         }
@@ -152,7 +153,20 @@ public class ClazzApiServiceImpl implements ClazzApiService {
             return null;
         }
         String keyword = name.trim();
-        return keyword.isEmpty() ? null : keyword;
+        if (keyword.isEmpty()) {
+            return null;
+        }
+        // 转义 LIKE 通配符，保证用户输入按字面匹配（XML 中配合 ESCAPE 使用）
+        return keyword.replace("\\", "\\\\")
+                .replace("%", "\\%")
+                .replace("_", "\\_");
+    }
+
+    /**
+     * 简介去除首尾空格，与旧版页面路径行为保持一致。
+     */
+    private String normalizeInfo(String info) {
+        return info == null ? null : info.trim();
     }
 
     private void ensureNameAvailable(String name, Integer excludeId) {
