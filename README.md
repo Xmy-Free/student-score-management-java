@@ -272,17 +272,22 @@
 |---|---|---|---|---|---|
 | 学生 `/api/students` | GET `?page=1&size=10&name=&clazzId=` | GET `/{id}` | POST | PUT `/{id}` | DELETE `/{id}` |
 | 教师 `/api/teachers` | GET `?page=1&size=10&name=&clazzId=` | GET `/{id}` | POST | PUT `/{id}` | DELETE `/{id}?force=false` |
-| 班级 `/api/classes` | GET `?page=1&size=10&name=` | GET `/{id}` | POST | PUT `/{id}` | DELETE `/{id}` |
+| 班级 `/api/classes` | GET `?page=1&size=10&name=&collegeId=` | GET `/{id}` | POST | PUT `/{id}` | DELETE `/{id}` · DELETE `?ids=1,2`（批量） |
 | 课程 `/api/courses` | GET `?page=1&size=10&name=&teacherId=` | GET `/{id}` | POST | PUT `/{id}` | DELETE `/{id}` |
 | 成绩 `/api/scores` | GET `?page=1&size=10&studentId=&courseId=&minScore=&maxScore=` | GET `/{id}` | POST | PUT `/{id}` | DELETE `/{id}` |
 
-班级模块额外提供合并接口：`POST /api/classes/{id}/merge?targetId={目标班级id}`，在一个事务内迁移学生后删除源班级；目标班级没有班主任时，源班主任一并迁移。
+班级模块额外提供两个接口：
+
+- `GET /api/classes/{id}/merge-preview?targetId={目标班级id}`：合并前预览，返回双方班级人数、合并后总人数、班主任是否迁移与合并后班主任姓名；跨学院时 `mergeable=false` 并在 `blockReason` 中说明原因。该接口只读，不产生任何写操作。
+- `POST /api/classes/{id}/merge?targetId={目标班级id}`：在一个事务内迁移学生后删除源班级；目标班级没有班主任时，源班主任一并迁移。
+
+批量删除 `DELETE /api/classes?ids=1,2,3` 采用整批校验：先确认每个班级都存在且没有学生，任一不满足则返回 409 并点名冲突班级，不会出现部分删除。
 
 ### 业务规则与事务
 
 - **学生**：班级必须存在、学号由班级编号 + 时间戳生成且唯一；删除学生在事务中级联清理成绩、选课、考勤与请假。
 - **教师**：班级必须存在、工号唯一；存在授课课程时禁止删除（409），`force=true` 时在事务中级联删除课程、选课、成绩和教师。
-- **班级**：名称唯一（Service 预检 + 数据库 `uk_clazz_name` 唯一键兜底，冲突统一 409）；有学生时禁止删除（409）；合并要求源 / 目标班级属于同一学院，目标班级没有班主任时迁移源班主任，事务内迁移学生后删除源班级。
+- **班级**：名称唯一（Service 预检 + 数据库 `uk_clazz_name` 唯一键兜底，冲突统一 409）；有学生时禁止删除（409）；批量删除整批校验、任一班级有学生则全部回滚；合并要求源 / 目标班级属于同一学院，目标班级没有班主任时迁移源班主任，事务内迁移学生后删除源班级；合并预览与合并共用同一套规则，保证预览结论与实际执行一致。
 - **课程**：授课教师必须存在、名称唯一、最大人数不得小于已选人数；删除课程在事务中级联删除选课与成绩。
 - **成绩**：学生与课程必须存在，成绩须在 0–100 之间且最多保留两位小数，同一学生同一课程不可重复录入（传统修改接口同样拦截重复组合）；录入 / 导入时在事务中补选课记录、刷新课程已选人数并写入成绩；修改 / 删除同步选课与人数；列表支持按 `minScore` / `maxScore` 区间筛选（0–100，最低分不得大于最高分）。
 - 列表查询均为手写 XML 关联查询：学生 / 教师带出班级名称，课程带出教师姓名，成绩带出学生姓名与课程名称，班级带出学生人数。
