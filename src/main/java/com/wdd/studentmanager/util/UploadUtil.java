@@ -4,7 +4,7 @@ import java.io.File;
 
 /**
  * @Classname UploadUtil
- * @Description None
+ * @Description 图片上传工具
  * @Date 2019/6/27 20:06
  * @Created by WDD
  */
