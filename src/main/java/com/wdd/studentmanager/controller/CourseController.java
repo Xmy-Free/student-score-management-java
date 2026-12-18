@@ -19,7 +19,7 @@ import java.util.Map;
 
 /**
  * @Classname CourseController
- * @Description None
+ * @Description 课程管理页面控制器
  * @Date 2019/6/29 20:02
  * @Created by WDD
  */
