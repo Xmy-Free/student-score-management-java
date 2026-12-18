@@ -24,3 +24,8 @@ scripts/report_v2/_build/
 __pycache__/
 *.pyc
 .workbuddy/
+
+# 本地临时文件与运行日志
+*.tmp
+*.bak
+logs/
