@@ -48,6 +48,11 @@ public class ScoreServiceImpl implements ScoreService {
     }
 
     @Override
+    public boolean isScoreExcludeSelf(Score score) {
+        return scoreMapper.isScoreExcludeId(score) != null;
+    }
+
+    @Override
     @Transactional
     public int addScore(Score score) {
         int count = scoreMapper.addScore(score);

@@ -19,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -216,6 +217,34 @@ class ScoreLegacyTests {
         Double updated = jdbcTemplate.queryForObject(
                 "SELECT score FROM s_score WHERE id = ?", Double.class, scoreId);
         assertEquals(95.5, updated, 0.001);
+    }
+
+    @Test
+    @DisplayName("传统修改接口拒绝把成绩改成已存在的学生-课程组合")
+    void legacyEditRejectsDuplicateStudentCourse() throws Exception {
+        MockHttpSession admin = loginAdmin();
+        Integer studentId = jdbcTemplate.queryForObject(
+                "SELECT student_id FROM s_score GROUP BY student_id HAVING COUNT(*) >= 2 LIMIT 1",
+                Integer.class);
+        List<Map<String, Object>> rows = jdbcTemplate.queryForList(
+                "SELECT id, course_id FROM s_score WHERE student_id = ? ORDER BY id LIMIT 2", studentId);
+        int scoreId = ((Number) rows.get(0).get("id")).intValue();
+        int originalCourseId = ((Number) rows.get(0).get("course_id")).intValue();
+        int otherCourseId = ((Number) rows.get(1).get("course_id")).intValue();
+
+        mockMvc.perform(post("/score/editScore")
+                        .param("id", String.valueOf(scoreId))
+                        .param("studentId", String.valueOf(studentId))
+                        .param("courseId", String.valueOf(otherCourseId))
+                        .param("score", "88").param("remark", "重复组合")
+                        .session(admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.message").value("已录入，请勿重复录入！"));
+
+        Integer courseIdInDb = jdbcTemplate.queryForObject(
+                "SELECT course_id FROM s_score WHERE id = ?", Integer.class, scoreId);
+        assertEquals(originalCourseId, courseIdInDb.intValue());
     }
 
     // ==================== 工具方法 ====================

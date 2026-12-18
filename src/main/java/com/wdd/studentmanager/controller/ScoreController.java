@@ -147,6 +147,11 @@ public class ScoreController {
             ajaxResult.setMessage(invalid);
             return ajaxResult;
         }
+        if(scoreService.isScoreExcludeSelf(score)){
+            ajaxResult.setSuccess(false);
+            ajaxResult.setMessage("已录入，请勿重复录入！");
+            return ajaxResult;
+        }
         try {
             int count = scoreService.editScore(score);
             if(count > 0){

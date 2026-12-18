@@ -78,6 +78,11 @@
         select * from s_score where course_id = #{courseId} and student_id = #{studentId}
     </select>
 
+    <select id="isScoreExcludeId" parameterType="Score" resultType="Score">
+        select * from s_score where course_id = #{courseId} and student_id = #{studentId}
+        <if test="id != null"> and id != #{id} </if>
+    </select>
+
     <update id="editScore" parameterType="Score">
         update  s_score set course_id = #{courseId},student_id = #{studentId},score = #{score}, remark = #{remark} where id = #{id}
     </update>

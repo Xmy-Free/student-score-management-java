@@ -17,6 +17,9 @@ public interface ScoreService {
 
     boolean isScore(Score score);
 
+    /** 是否存在除当前成绩记录外的重复学生-课程组合 */
+    boolean isScoreExcludeSelf(Score score);
+
     int addScore(Score score);
 
     int editScore(Score score);

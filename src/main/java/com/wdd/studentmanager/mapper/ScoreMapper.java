@@ -21,6 +21,9 @@ public interface ScoreMapper {
 
     Score isScore(Score score);
 
+    /** 修改成绩时检查除当前记录外是否已存在同一学生-课程组合 */
+    Score isScoreExcludeId(Score score);
+
     int editScore(Score score);
 
     int deleteScore(Integer id);
