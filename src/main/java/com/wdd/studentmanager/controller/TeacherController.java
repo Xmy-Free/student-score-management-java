@@ -22,7 +22,7 @@ import java.util.UUID;
 
 /**
  * @Classname TeacherController
- * @Description None
+ * @Description 教师管理页面控制器
  * @Date 2019/6/28 18:49
  * @Created by WDD
  */
