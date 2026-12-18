@@ -42,7 +42,7 @@
         <include refid="clazzJoins"/>
         <include refid="pageWhere"/>
         <include refid="clazzGroupBy"/>
-        ORDER BY c.id ASC
+        ORDER BY c.college_id ASC, c.id ASC
         LIMIT #{offset}, #{limit}
     </select>
 

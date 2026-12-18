@@ -21,7 +21,7 @@
         <where>
             <if test="name!=null"> and c.name LIKE concat("%",#{name},"%") </if>
         </where>
-        order by c.id
+        order by c.college_id, c.id
         limit #{startIndex},#{pagesize}
     </select>
 
