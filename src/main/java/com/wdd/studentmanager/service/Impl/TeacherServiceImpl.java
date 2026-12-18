@@ -12,7 +12,7 @@ import java.util.Map;
 
 /**
  * @Classname TeacherServiceImpl
- * @Description None
+ * @Description 教师管理业务实现
  * @Date 2019/6/28 18:56
  * @Created by WDD
  */
