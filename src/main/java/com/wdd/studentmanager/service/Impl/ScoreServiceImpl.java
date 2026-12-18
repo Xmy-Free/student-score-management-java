@@ -12,7 +12,7 @@ import java.util.Map;
 
 /**
  * @Classname ScoreServiceImpl
- * @Description None
+ * @Description 成绩管理业务实现
  * @Date 2019/7/3 11:45
  * @Created by WDD
  */
