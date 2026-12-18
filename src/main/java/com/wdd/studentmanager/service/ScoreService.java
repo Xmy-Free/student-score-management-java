@@ -8,7 +8,7 @@ import java.util.Map;
 
 /**
  * @Classname ScoreService
- * @Description None
+ * @Description 成绩管理业务接口
  * @Date 2019/7/3 11:45
  * @Created by WDD
  */
