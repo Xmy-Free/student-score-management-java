@@ -6,6 +6,7 @@ import com.wdd.studentmanager.service.ScoreService;
 import com.wdd.studentmanager.util.PageBean;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.Map;
@@ -47,8 +48,17 @@ public class ScoreServiceImpl implements ScoreService {
     }
 
     @Override
+    @Transactional
     public int addScore(Score score) {
-        return scoreMapper.addScore(score);
+        int count = scoreMapper.addScore(score);
+        if (count > 0) {
+            // 录入或导入成绩时同步补选课，并按选课表刷新课程已选人数
+            if (scoreMapper.countSelectedCourse(score.getStudentId(), score.getCourseId()) == 0) {
+                scoreMapper.insertSelectedCourse(score.getStudentId(), score.getCourseId());
+            }
+            scoreMapper.refreshCourseSelectedNum(score.getCourseId());
+        }
+        return count;
     }
 
     @Override

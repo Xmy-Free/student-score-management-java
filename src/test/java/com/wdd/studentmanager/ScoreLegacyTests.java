@@ -19,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -117,6 +118,46 @@ class ScoreLegacyTests {
                 "SELECT remark FROM s_score WHERE student_id = ? AND course_id = ?",
                 String.class, studentId, courseId);
         assertEquals("Excel 导入", remark);
+        Integer selected = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM s_selected_course WHERE student_id = ? AND course_id = ?",
+                Integer.class, studentId, courseId);
+        assertEquals(Integer.valueOf(1), selected);
+        Integer selectedCount = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM s_selected_course WHERE course_id = ?", Integer.class, courseId);
+        Integer selectedNum = jdbcTemplate.queryForObject(
+                "SELECT selected_num FROM s_course WHERE id = ?", Integer.class, courseId);
+        assertEquals(selectedCount, selectedNum);
+    }
+
+    @Test
+    @DisplayName("传统录入成绩同步补选课并刷新课程已选人数")
+    void legacyAddScoreSyncsSelectedCourseAndSelectedNum() throws Exception {
+        MockHttpSession admin = loginAdmin();
+        Map<String, Object> pair = jdbcTemplate.queryForMap(
+                "SELECT s.id AS student_id, c.id AS course_id FROM s_student s CROSS JOIN s_course c "
+                        + "LEFT JOIN s_score sc ON sc.student_id = s.id AND sc.course_id = c.id "
+                        + "LEFT JOIN s_selected_course sel ON sel.student_id = s.id AND sel.course_id = c.id "
+                        + "WHERE sc.id IS NULL AND sel.id IS NULL ORDER BY s.id, c.id LIMIT 1");
+        int studentId = ((Number) pair.get("student_id")).intValue();
+        int courseId = ((Number) pair.get("course_id")).intValue();
+
+        mockMvc.perform(post("/score/addScore")
+                        .param("studentId", String.valueOf(studentId))
+                        .param("courseId", String.valueOf(courseId))
+                        .param("score", "77.5").param("remark", "传统录入")
+                        .session(admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true));
+
+        Integer selected = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM s_selected_course WHERE student_id = ? AND course_id = ?",
+                Integer.class, studentId, courseId);
+        assertEquals(Integer.valueOf(1), selected);
+        Integer selectedCount = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM s_selected_course WHERE course_id = ?", Integer.class, courseId);
+        Integer selectedNum = jdbcTemplate.queryForObject(
+                "SELECT selected_num FROM s_course WHERE id = ?", Integer.class, courseId);
+        assertEquals(selectedCount, selectedNum);
     }
 
     @Test

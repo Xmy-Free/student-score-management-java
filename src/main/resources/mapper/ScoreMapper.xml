@@ -100,5 +100,21 @@
         select id from s_course where name = #{name} limit 1
     </select>
 
+    <select id="countSelectedCourse" resultType="int">
+        select count(*) from s_selected_course
+        where student_id = #{studentId} and course_id = #{courseId}
+    </select>
+
+    <insert id="insertSelectedCourse">
+        insert into s_selected_course(student_id, course_id)
+        values(#{studentId}, #{courseId})
+    </insert>
+
+    <update id="refreshCourseSelectedNum">
+        update s_course
+        set selected_num = (select count(*) from s_selected_course where course_id = #{courseId})
+        where id = #{courseId}
+    </update>
+
 
 </mapper>

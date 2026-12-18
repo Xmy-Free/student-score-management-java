@@ -31,4 +31,11 @@ public interface ScoreMapper {
     Integer findStudentIdByName(@Param("username") String username);
 
     Integer findCourseIdByName(@Param("name") String name);
+
+    /** 成绩录入后同步选课记录与课程已选人数 */
+    int countSelectedCourse(@Param("studentId") Integer studentId, @Param("courseId") Integer courseId);
+
+    int insertSelectedCourse(@Param("studentId") Integer studentId, @Param("courseId") Integer courseId);
+
+    int refreshCourseSelectedNum(@Param("courseId") Integer courseId);
 }
