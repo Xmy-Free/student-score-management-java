@@ -8,7 +8,7 @@ import java.util.Map;
 
 /**
  * @Classname StudentService
- * @Description None
+ * @Description 学生管理业务接口
  * @Date 2019/6/27 14:11
  * @Created by WDD
  */
