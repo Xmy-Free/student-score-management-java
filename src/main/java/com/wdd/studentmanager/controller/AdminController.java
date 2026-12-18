@@ -6,7 +6,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 
 /**
  * @Classname UserController
- * @Description None
+ * @Description 管理员入口控制器
  * @Date 2019/6/25 17:51
  * @Created by WDD
  */
