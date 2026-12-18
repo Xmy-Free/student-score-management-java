@@ -274,7 +274,7 @@
 | 教师 `/api/teachers` | GET `?page=1&size=10&name=&clazzId=` | GET `/{id}` | POST | PUT `/{id}` | DELETE `/{id}?force=false` |
 | 班级 `/api/classes` | GET `?page=1&size=10&name=` | GET `/{id}` | POST | PUT `/{id}` | DELETE `/{id}` |
 | 课程 `/api/courses` | GET `?page=1&size=10&name=&teacherId=` | GET `/{id}` | POST | PUT `/{id}` | DELETE `/{id}` |
-| 成绩 `/api/scores` | GET `?page=1&size=10&studentId=&courseId=` | GET `/{id}` | POST | PUT `/{id}` | DELETE `/{id}` |
+| 成绩 `/api/scores` | GET `?page=1&size=10&studentId=&courseId=&minScore=&maxScore=` | GET `/{id}` | POST | PUT `/{id}` | DELETE `/{id}` |
 
 班级模块额外提供合并接口：`POST /api/classes/{id}/merge?targetId={目标班级id}`，在一个事务内迁移学生后删除源班级；目标班级没有班主任时，源班主任一并迁移。
 
@@ -284,7 +284,7 @@
 - **教师**：班级必须存在、工号唯一；存在授课课程时禁止删除（409），`force=true` 时在事务中级联删除课程、选课、成绩和教师。
 - **班级**：名称唯一（Service 预检 + 数据库 `uk_clazz_name` 唯一键兜底，冲突统一 409）；有学生时禁止删除（409）；合并要求源 / 目标班级属于同一学院，目标班级没有班主任时迁移源班主任，事务内迁移学生后删除源班级。
 - **课程**：授课教师必须存在、名称唯一、最大人数不得小于已选人数；删除课程在事务中级联删除选课与成绩。
-- **成绩**：学生与课程必须存在、同一学生同一课程不可重复录入；录入时在事务中补选课记录、刷新课程已选人数并写入成绩；修改 / 删除同步选课与人数。
+- **成绩**：学生与课程必须存在，成绩须在 0–100 之间且最多保留两位小数，同一学生同一课程不可重复录入（传统修改接口同样拦截重复组合）；录入 / 导入时在事务中补选课记录、刷新课程已选人数并写入成绩；修改 / 删除同步选课与人数；列表支持按 `minScore` / `maxScore` 区间筛选（0–100，最低分不得大于最高分）。
 - 列表查询均为手写 XML 关联查询：学生 / 教师带出班级名称，课程带出教师姓名，成绩带出学生姓名与课程名称，班级带出学生人数。
 
 事务边界严格落在 Service 层，控制器不加事务注解：
