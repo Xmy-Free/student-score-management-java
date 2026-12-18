@@ -2,7 +2,7 @@ package com.wdd.studentmanager.domain;
 
 /**
  * @Classname Course
- * @Description None
+ * @Description 课程实体
  * @Date 2019/6/29 20:06
  * @Created by WDD
  */
