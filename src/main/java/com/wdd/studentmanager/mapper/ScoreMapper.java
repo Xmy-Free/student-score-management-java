@@ -8,7 +8,7 @@ import java.util.Map;
 
 /**
  * @Classname ScoreMapper
- * @Description None
+ * @Description 成绩数据访问接口
  * @Date 2019/7/3 11:47
  * @Created by WDD
  */
