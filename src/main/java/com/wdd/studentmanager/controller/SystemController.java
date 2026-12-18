@@ -23,7 +23,7 @@ import java.io.IOException;
 
 /**
  * @Classname SystemController
- * @Description None
+ * @Description 登录与系统入口控制器
  * @Date 2019/6/24 19:25
  * @Created by WDD
  */
