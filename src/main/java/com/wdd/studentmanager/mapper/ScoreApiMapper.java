@@ -4,6 +4,7 @@ import com.wdd.studentmanager.api.score.vo.ScoreVO;
 import com.wdd.studentmanager.domain.Score;
 import org.apache.ibatis.annotations.Param;
 
+import java.math.BigDecimal;
 import java.util.List;
 
 /**
@@ -13,11 +14,15 @@ public interface ScoreApiMapper {
 
     List<ScoreVO> queryPage(@Param("studentId") Integer studentId,
                             @Param("courseId") Integer courseId,
+                            @Param("minScore") BigDecimal minScore,
+                            @Param("maxScore") BigDecimal maxScore,
                             @Param("offset") long offset,
                             @Param("size") int size);
 
     long queryCount(@Param("studentId") Integer studentId,
-                    @Param("courseId") Integer courseId);
+                    @Param("courseId") Integer courseId,
+                    @Param("minScore") BigDecimal minScore,
+                    @Param("maxScore") BigDecimal maxScore);
 
     ScoreVO findById(@Param("id") Integer id);
 

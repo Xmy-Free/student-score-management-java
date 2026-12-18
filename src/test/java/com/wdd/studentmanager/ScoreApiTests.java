@@ -1,5 +1,6 @@
 package com.wdd.studentmanager;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -20,6 +21,7 @@ import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -219,6 +221,47 @@ class ScoreApiTests {
         mockMvc.perform(delete("/api/scores/" + id).session(admin))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value(404));
+    }
+
+    @Test
+    @DisplayName("成绩列表支持按分数区间筛选，非法区间返回 400")
+    void scoreListFiltersByScoreRange() throws Exception {
+        MockHttpSession admin = login("admin", "123456", "1");
+        Integer expected = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM s_score WHERE score >= 80 AND score <= 90", Integer.class);
+        MvcResult result = mockMvc.perform(get("/api/scores")
+                        .param("minScore", "80").param("maxScore", "90")
+                        .param("size", "100").session(admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(200))
+                .andExpect(jsonPath("$.data.total").value(expected))
+                .andReturn();
+        JsonNode records = objectMapper.readTree(result.getResponse()
+                .getContentAsString(StandardCharsets.UTF_8)).path("data").path("records");
+        assertTrue(records.size() > 0);
+        for (JsonNode record : records) {
+            BigDecimal score = record.path("score").decimalValue();
+            assertTrue(score.compareTo(new BigDecimal("80")) >= 0
+                    && score.compareTo(new BigDecimal("90")) <= 0, "越界成绩：" + score);
+        }
+
+        // 与课程条件组合筛选
+        Integer comboExpected = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM s_score WHERE score >= 90 AND course_id = 2", Integer.class);
+        mockMvc.perform(get("/api/scores")
+                        .param("minScore", "90").param("courseId", "2").session(admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.total").value(comboExpected));
+
+        mockMvc.perform(get("/api/scores").param("minScore", "90").param("maxScore", "80").session(admin))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(400));
+        mockMvc.perform(get("/api/scores").param("minScore", "-1").session(admin))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(400));
+        mockMvc.perform(get("/api/scores").param("maxScore", "101").session(admin))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(400));
     }
 
     // ==================== 工具方法 ====================

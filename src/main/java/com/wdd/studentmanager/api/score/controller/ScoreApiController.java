@@ -11,6 +11,7 @@ import com.wdd.studentmanager.common.RequireRole;
 
 import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
+import java.math.BigDecimal;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -42,12 +43,14 @@ public class ScoreApiController {
                                                  @RequestParam(defaultValue = "10") int size,
                                                  @RequestParam(required = false) Integer studentId,
                                                  @RequestParam(required = false) Integer courseId,
+                                                 @RequestParam(required = false) BigDecimal minScore,
+                                                 @RequestParam(required = false) BigDecimal maxScore,
                                                  HttpSession session) {
         if ("2".equals(CurrentUser.getRole(session))) {
             Long currentId = CurrentUser.getId(session);
             studentId = currentId == null ? -1 : currentId.intValue();
         }
-        return ApiResponse.success(scoreApiService.page(page, size, studentId, courseId));
+        return ApiResponse.success(scoreApiService.page(page, size, studentId, courseId, minScore, maxScore));
     }
 
     @GetMapping("/{id}")

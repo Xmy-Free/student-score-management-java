@@ -19,6 +19,8 @@
         <where>
             <if test="studentId != null"> AND sc.student_id = #{studentId} </if>
             <if test="courseId != null"> AND sc.course_id = #{courseId} </if>
+            <if test="minScore != null"> AND sc.score &gt;= #{minScore} </if>
+            <if test="maxScore != null"> AND sc.score &lt;= #{maxScore} </if>
         </where>
     </sql>
 

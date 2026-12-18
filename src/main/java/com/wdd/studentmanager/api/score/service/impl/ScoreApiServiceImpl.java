@@ -13,6 +13,7 @@ import com.wdd.studentmanager.mapper.ScoreApiMapper;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.util.List;
 
 /**
@@ -23,6 +24,8 @@ public class ScoreApiServiceImpl implements ScoreApiService {
 
     private static final int DEFAULT_PAGE_SIZE = 10;
     private static final int MAX_PAGE_SIZE = 100;
+    private static final BigDecimal MIN_SCORE = BigDecimal.ZERO;
+    private static final BigDecimal MAX_SCORE = BigDecimal.valueOf(100);
 
     private final ScoreApiMapper scoreApiMapper;
     private final CourseDetailCache courseDetailCache;
@@ -33,13 +36,28 @@ public class ScoreApiServiceImpl implements ScoreApiService {
     }
 
     @Override
-    public PageResult<ScoreVO> page(int page, int size, Integer studentId, Integer courseId) {
+    public PageResult<ScoreVO> page(int page, int size, Integer studentId, Integer courseId,
+                                    BigDecimal minScore, BigDecimal maxScore) {
+        validateScoreRange(minScore, maxScore);
         int safePage = page < 1 ? 1 : page;
         int safeSize = size < 1 ? DEFAULT_PAGE_SIZE : Math.min(size, MAX_PAGE_SIZE);
-        long total = scoreApiMapper.queryCount(studentId, courseId);
-        List<ScoreVO> records = scoreApiMapper.queryPage(studentId, courseId,
+        long total = scoreApiMapper.queryCount(studentId, courseId, minScore, maxScore);
+        List<ScoreVO> records = scoreApiMapper.queryPage(studentId, courseId, minScore, maxScore,
                 (long) (safePage - 1) * safeSize, safeSize);
         return new PageResult<>(records, total, safePage, safeSize);
+    }
+
+    /** 分数区间筛选参数必须落在 0–100 内，且最低分不得大于最高分 */
+    private void validateScoreRange(BigDecimal minScore, BigDecimal maxScore) {
+        if (minScore != null && (minScore.compareTo(MIN_SCORE) < 0 || minScore.compareTo(MAX_SCORE) > 0)) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "最低分必须在 0 到 100 之间");
+        }
+        if (maxScore != null && (maxScore.compareTo(MIN_SCORE) < 0 || maxScore.compareTo(MAX_SCORE) > 0)) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "最高分必须在 0 到 100 之间");
+        }
+        if (minScore != null && maxScore != null && minScore.compareTo(maxScore) > 0) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "最低分不能大于最高分");
+        }
     }
 
     @Override
