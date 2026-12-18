@@ -30,6 +30,9 @@
             <if test="name != null and name != ''">
                 AND c.name LIKE CONCAT('%', #{name}, '%') ESCAPE '\\'
             </if>
+            <if test="collegeId != null">
+                AND c.college_id = #{collegeId}
+            </if>
         </where>
     </sql>
 
@@ -112,6 +115,14 @@
     <delete id="deleteClazz">
         DELETE FROM s_clazz
         WHERE id = #{id}
+    </delete>
+
+    <delete id="deleteClazzBatch">
+        DELETE FROM s_clazz
+        WHERE id IN
+        <foreach collection="ids" item="id" open="(" close=")" separator=",">
+            #{id}
+        </foreach>
     </delete>
 
     <update id="clearHeadTeacher">

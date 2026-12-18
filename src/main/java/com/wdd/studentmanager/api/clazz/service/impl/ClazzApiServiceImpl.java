@@ -3,6 +3,7 @@ package com.wdd.studentmanager.api.clazz.service.impl;
 import com.wdd.studentmanager.api.clazz.dto.ClazzRequest;
 import com.wdd.studentmanager.api.clazz.service.ClazzApiService;
 import com.wdd.studentmanager.api.clazz.vo.ClazzVO;
+import com.wdd.studentmanager.api.clazz.vo.MergePreviewVO;
 import com.wdd.studentmanager.common.BusinessException;
 import com.wdd.studentmanager.common.ClazzDetailCache;
 import com.wdd.studentmanager.common.ErrorCode;
@@ -39,17 +40,21 @@ public class ClazzApiServiceImpl implements ClazzApiService {
     }
 
     @Override
-    public PageResult<ClazzVO> page(int page, int size, String name) {
+    public PageResult<ClazzVO> page(int page, int size, String name, Integer collegeId) {
         int currentPage = page < DEFAULT_PAGE ? DEFAULT_PAGE : page;
         int pageSize = size < 1 ? DEFAULT_SIZE : Math.min(size, MAX_SIZE);
         String keyword = normalizeKeyword(name);
+        if (collegeId != null) {
+            // 与新增/修改的学院校验保持同一口径：不存在的学院直接拒绝
+            ensureCollegeExists(collegeId);
+        }
 
         // 页码可能被传入 Integer.MAX_VALUE，偏移量必须用 long，避免溢出成负数
         long offset = (long) (currentPage - 1) * pageSize;
-        long total = clazzApiMapper.countPage(keyword);
+        long total = clazzApiMapper.countPage(keyword, collegeId);
         List<ClazzVO> records = offset >= total
                 ? Collections.emptyList()
-                : clazzApiMapper.selectPage(keyword, offset, pageSize);
+                : clazzApiMapper.selectPage(keyword, collegeId, offset, pageSize);
         return new PageResult<>(records, total, currentPage, pageSize);
     }
 
@@ -112,19 +117,30 @@ public class ClazzApiServiceImpl implements ClazzApiService {
 
     @Override
     @Transactional
-    public void merge(Integer sourceId, Integer targetId) {
-        if (sourceId == null || targetId == null) {
-            throw new BusinessException(ErrorCode.BAD_REQUEST, "源班级和目标班级不能为空");
+    public void deleteBatch(List<Integer> ids) {
+        if (ids == null || ids.isEmpty()) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "请选择要删除的班级");
         }
-        if (sourceId.equals(targetId)) {
-            throw new BusinessException(ErrorCode.BAD_REQUEST, "源班级和目标班级不能相同");
+        // 先整批校验，任一班级不满足条件则整体拒绝，不做部分删除
+        for (Integer id : ids) {
+            ClazzVO clazz = requireClazz(id, "班级不存在");
+            if (clazzApiMapper.countStudents(id) > 0) {
+                throw new BusinessException(ErrorCode.CONFLICT,
+                        "班级「" + clazz.getName() + "」下存在学生，无法删除，请先合并或转移");
+            }
         }
+        clazzApiMapper.deleteClazzBatch(ids);
+        for (Integer id : ids) {
+            clazzDetailCache.evict(id);
+        }
+    }
 
-        ClazzVO source = requireClazz(sourceId, "源班级不存在");
-        ClazzVO target = requireClazz(targetId, "目标班级不存在");
-        if (!source.getCollegeId().equals(target.getCollegeId())) {
-            throw new BusinessException(ErrorCode.CONFLICT, "不同学院的班级不能合并");
-        }
+    @Override
+    @Transactional
+    public void merge(Integer sourceId, Integer targetId) {
+        ClazzVO[] pair = requireMergeable(sourceId, targetId);
+        ClazzVO source = pair[0];
+        ClazzVO target = pair[1];
 
         // 目标班级空位时接收源班主任；两边都有班主任则保留目标班级的
         if (source.getHeadTeacherId() != null && target.getHeadTeacherId() == null) {
@@ -138,6 +154,68 @@ public class ClazzApiServiceImpl implements ClazzApiService {
         // 源班级已删除，目标班级人数与班主任可能变化
         clazzDetailCache.evict(sourceId);
         clazzDetailCache.evict(targetId);
+    }
+
+    @Override
+    public MergePreviewVO mergePreview(Integer sourceId, Integer targetId) {
+        ClazzVO[] pair = requireMergePair(sourceId, targetId);
+        ClazzVO source = pair[0];
+        ClazzVO target = pair[1];
+
+        MergePreviewVO preview = new MergePreviewVO();
+        preview.setSourceId(source.getId());
+        preview.setSourceName(source.getName());
+        preview.setSourceStudentCount(source.getStudentCount());
+        preview.setTargetId(target.getId());
+        preview.setTargetName(target.getName());
+        preview.setTargetStudentCount(target.getStudentCount());
+        preview.setMergedStudentCount(source.getStudentCount() + target.getStudentCount());
+        preview.setSourceHeadTeacherId(source.getHeadTeacherId());
+        preview.setSourceHeadTeacherName(source.getHeadTeacherName());
+        preview.setTargetHeadTeacherId(target.getHeadTeacherId());
+        preview.setTargetHeadTeacherName(target.getHeadTeacherName());
+
+        // 与 merge 的实际行为保持同一规则：目标班级空位时源班主任迁移，否则保留目标班主任
+        boolean willMove = source.getHeadTeacherId() != null && target.getHeadTeacherId() == null;
+        preview.setHeadTeacherWillMove(willMove);
+        String afterMerge = target.getHeadTeacherName() != null
+                ? target.getHeadTeacherName()
+                : source.getHeadTeacherName();
+        preview.setHeadTeacherAfterMergeName(afterMerge);
+
+        // 预览不抛冲突异常，把规则冲突以 mergeable/blockReason 表达，便于前端直接展示
+        if (!source.getCollegeId().equals(target.getCollegeId())) {
+            preview.setMergeable(false);
+            preview.setBlockReason("不同学院的班级不能合并");
+        } else {
+            preview.setMergeable(true);
+        }
+        return preview;
+    }
+
+    /**
+     * 校验合并双方的基础参数与存在性，返回 [source, target]；
+     * 规则层面的学院冲突留给调用方决定是抛异常（merge）还是降级为提示（preview）。
+     */
+    private ClazzVO[] requireMergePair(Integer sourceId, Integer targetId) {
+        if (sourceId == null || targetId == null) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "源班级和目标班级不能为空");
+        }
+        if (sourceId.equals(targetId)) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "源班级和目标班级不能相同");
+        }
+        return new ClazzVO[]{
+                requireClazz(sourceId, "源班级不存在"),
+                requireClazz(targetId, "目标班级不存在")
+        };
+    }
+
+    private ClazzVO[] requireMergeable(Integer sourceId, Integer targetId) {
+        ClazzVO[] pair = requireMergePair(sourceId, targetId);
+        if (!pair[0].getCollegeId().equals(pair[1].getCollegeId())) {
+            throw new BusinessException(ErrorCode.CONFLICT, "不同学院的班级不能合并");
+        }
+        return pair;
     }
 
     private ClazzVO requireClazz(Integer id, String message) {

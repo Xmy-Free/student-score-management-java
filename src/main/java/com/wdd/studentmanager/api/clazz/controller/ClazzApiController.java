@@ -3,6 +3,7 @@ package com.wdd.studentmanager.api.clazz.controller;
 import com.wdd.studentmanager.api.clazz.dto.ClazzRequest;
 import com.wdd.studentmanager.api.clazz.service.ClazzApiService;
 import com.wdd.studentmanager.api.clazz.vo.ClazzVO;
+import com.wdd.studentmanager.api.clazz.vo.MergePreviewVO;
 import com.wdd.studentmanager.common.ApiResponse;
 import com.wdd.studentmanager.common.PageResult;
 import com.wdd.studentmanager.common.RequireRole;
@@ -21,6 +22,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.List;
+
 /**
  * 班级 REST 接口。
  *
@@ -38,13 +41,14 @@ public class ClazzApiController {
     }
 
     /**
-     * 分页查询班级，支持按名称模糊过滤。
+     * 分页查询班级，支持按名称模糊过滤与学院精确筛选。
      */
     @GetMapping
     public ApiResponse<PageResult<ClazzVO>> page(@RequestParam(defaultValue = "1") int page,
                                                  @RequestParam(defaultValue = "10") int size,
-                                                 @RequestParam(required = false) String name) {
-        return ApiResponse.success(clazzApiService.page(page, size, name));
+                                                 @RequestParam(required = false) String name,
+                                                 @RequestParam(required = false) Integer collegeId) {
+        return ApiResponse.success(clazzApiService.page(page, size, name, collegeId));
     }
 
     /**
@@ -84,6 +88,16 @@ public class ClazzApiController {
     }
 
     /**
+     * 批量删除班级，仅管理员，ids 以逗号分隔（如 ids=1,2,3）；任一班级有学生则整体拒绝，成功返回 204。
+     */
+    @DeleteMapping
+    @RequireRole({"1"})
+    public ResponseEntity<Void> deleteBatch(@RequestParam(value = "ids", required = false) List<Integer> ids) {
+        clazzApiService.deleteBatch(ids);
+        return ResponseEntity.noContent().build();
+    }
+
+    /**
      * 合并班级，仅管理员，成功返回 204。
      */
     @PostMapping("/{id}/merge")
@@ -92,5 +106,15 @@ public class ClazzApiController {
                                       @RequestParam Integer targetId) {
         clazzApiService.merge(id, targetId);
         return ResponseEntity.noContent().build();
+    }
+
+    /**
+     * 合并前预览，仅管理员：返回双方人数、班主任去向与是否可合并，不产生写操作。
+     */
+    @GetMapping("/{id}/merge-preview")
+    @RequireRole({"1"})
+    public ApiResponse<MergePreviewVO> mergePreview(@PathVariable Integer id,
+                                                    @RequestParam Integer targetId) {
+        return ApiResponse.success(clazzApiService.mergePreview(id, targetId));
     }
 }

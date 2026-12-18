@@ -14,10 +14,12 @@ import java.util.List;
 public interface ClazzApiMapper {
 
     List<ClazzVO> selectPage(@Param("name") String name,
+                             @Param("collegeId") Integer collegeId,
                              @Param("offset") long offset,
                              @Param("limit") int limit);
 
-    long countPage(@Param("name") String name);
+    long countPage(@Param("name") String name,
+                   @Param("collegeId") Integer collegeId);
 
     ClazzVO selectById(@Param("id") Integer id);
 
@@ -43,6 +45,8 @@ public interface ClazzApiMapper {
                     @Param("headTeacherId") Integer headTeacherId);
 
     int deleteClazz(@Param("id") Integer id);
+
+    int deleteClazzBatch(@Param("ids") List<Integer> ids);
 
     int clearHeadTeacher(@Param("clazzId") Integer clazzId);
 

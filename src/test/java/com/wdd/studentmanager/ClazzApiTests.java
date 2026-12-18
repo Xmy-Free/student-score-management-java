@@ -19,8 +19,11 @@ import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -394,6 +397,137 @@ class ClazzApiTests {
                 .andReturn();
         String content = result.getResponse().getContentAsString(StandardCharsets.UTF_8);
         return objectMapper.readTree(content).path("data").path("total").asLong();
+    }
+
+    @Test
+    @DisplayName("列表支持按学院精确筛选，不存在的学院返回 400")
+    void pageFiltersByCollege() throws Exception {
+        MockHttpSession admin = login("admin", "123456", "1");
+        String suffix = suffix();
+        int c1 = createClazz(admin, "学院筛选甲" + suffix, 1, null);
+        int c2 = createClazz(admin, "学院筛选乙" + suffix, 2, null);
+        try {
+            String college2 = fetchPage(admin, 2);
+            com.fasterxml.jackson.databind.JsonNode records2 =
+                    objectMapper.readTree(college2).path("data").path("records");
+            assertTrue(records2.size() > 0, "学院 2 应至少筛出 1 个班级");
+            java.util.Set<String> names = new java.util.HashSet<>();
+            for (com.fasterxml.jackson.databind.JsonNode r : records2) {
+                assertEquals(2, r.path("collegeId").asInt(), "筛选结果应全部属于学院 2");
+                names.add(r.path("name").asText());
+            }
+            assertTrue(names.contains("学院筛选乙" + suffix), "筛选结果应包含学院 2 的新班级");
+
+            String college1 = fetchPage(admin, 1);
+            assertFalse(college1.contains("学院筛选乙" + suffix), "学院 1 的结果不应包含学院 2 的班级");
+
+            mockMvc.perform(get("/api/classes").param("collegeId", "99999").session(admin))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.message").value("所属学院不存在"));
+        } finally {
+            mockMvc.perform(delete("/api/classes/" + c1).session(admin)).andExpect(status().isNoContent());
+            mockMvc.perform(delete("/api/classes/" + c2).session(admin)).andExpect(status().isNoContent());
+        }
+    }
+
+    @Test
+    @DisplayName("批量删除：任一班级有学生则整体拒绝，全部为空班级时一次删除")
+    void deleteBatchIsAtomic() throws Exception {
+        MockHttpSession admin = login("admin", "123456", "1");
+        String suffix = suffix();
+        int a = createClazz(admin, "批量删除甲" + suffix, 1, null);
+        int b = createClazz(admin, "批量删除乙" + suffix, 1, null);
+        int studentId = createStudent(admin, "batchStu" + suffix, a);
+        try {
+            // 有学生的班级参与批量删除 → 409 且点名班级，两个班级都保留
+            mockMvc.perform(delete("/api/classes")
+                            .param("ids", a + "," + b)
+                            .session(admin))
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.message").value("班级「批量删除甲" + suffix + "」下存在学生，无法删除，请先合并或转移"));
+            mockMvc.perform(get("/api/classes/" + a).session(admin)).andExpect(status().isOk());
+            mockMvc.perform(get("/api/classes/" + b).session(admin)).andExpect(status().isOk());
+
+            // 未选择 ids → 400
+            mockMvc.perform(delete("/api/classes").session(admin))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.message").value("请选择要删除的班级"));
+
+            // 移走学生后整体删除成功
+            mockMvc.perform(delete("/api/students/" + studentId).session(admin))
+                    .andExpect(status().isNoContent());
+            mockMvc.perform(delete("/api/classes")
+                            .param("ids", a + "," + b)
+                            .session(admin))
+                    .andExpect(status().isNoContent());
+            mockMvc.perform(get("/api/classes/" + a).session(admin)).andExpect(status().isNotFound());
+            mockMvc.perform(get("/api/classes/" + b).session(admin)).andExpect(status().isNotFound());
+        } finally {
+            // 测试整体 @Transactional 回滚，finally 仅处理缓存敏感的残留
+        }
+    }
+
+    @Test
+    @DisplayName("合并预览返回班主任去向与人数汇总，跨学院给出不可合并原因")
+    void mergePreviewShowsOutcomeAndBlocksCrossCollege() throws Exception {
+        MockHttpSession admin = login("admin", "123456", "1");
+        String suffix = suffix();
+        int teacherId = createTeacher(admin, "预览师" + suffix, 1);
+        int source = createClazz(admin, "预览源" + suffix, 1, teacherId);
+        int target = createClazz(admin, "预览目标" + suffix, 1, null);
+        int other = createClazz(admin, "预览跨院" + suffix, 2, null);
+        try {
+            // 同学院：可合并，源班主任将迁移
+            mockMvc.perform(get("/api/classes/" + source + "/merge-preview")
+                            .param("targetId", String.valueOf(target))
+                            .session(admin))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.mergeable").value(true))
+                    .andExpect(jsonPath("$.data.blockReason").doesNotExist())
+                    .andExpect(jsonPath("$.data.sourceStudentCount").value(0))
+                    .andExpect(jsonPath("$.data.targetStudentCount").value(0))
+                    .andExpect(jsonPath("$.data.mergedStudentCount").value(0))
+                    .andExpect(jsonPath("$.data.headTeacherWillMove").value(true))
+                    .andExpect(jsonPath("$.data.headTeacherAfterMergeName").value("预览师" + suffix));
+
+            // 跨学院：可预览但标记不可合并并给出原因
+            mockMvc.perform(get("/api/classes/" + source + "/merge-preview")
+                            .param("targetId", String.valueOf(other))
+                            .session(admin))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.mergeable").value(false))
+                    .andExpect(jsonPath("$.data.blockReason").value("不同学院的班级不能合并"));
+
+            // 相同班级 → 400
+            mockMvc.perform(get("/api/classes/" + source + "/merge-preview")
+                            .param("targetId", String.valueOf(source))
+                            .session(admin))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.message").value("源班级和目标班级不能相同"));
+
+            // 教师越权调用预览 → 403（预览与合并同为管理员能力）
+            MockHttpSession teacher = login("张三", "123456", "3");
+            mockMvc.perform(get("/api/classes/" + source + "/merge-preview")
+                            .param("targetId", String.valueOf(target))
+                            .session(teacher))
+                    .andExpect(status().isForbidden());
+        } finally {
+            mockMvc.perform(delete("/api/classes/" + source).session(admin)).andExpect(status().isNoContent());
+            mockMvc.perform(delete("/api/classes/" + target).session(admin)).andExpect(status().isNoContent());
+            mockMvc.perform(delete("/api/classes/" + other).session(admin)).andExpect(status().isNoContent());
+            mockMvc.perform(delete("/api/teachers/" + teacherId).session(admin)).andExpect(status().isNoContent());
+        }
+    }
+
+    private String fetchPage(MockHttpSession session, int collegeId) throws Exception {
+        MvcResult result = mockMvc.perform(get("/api/classes")
+                        .param("page", "1")
+                        .param("size", "100")
+                        .param("collegeId", String.valueOf(collegeId))
+                        .session(session))
+                .andExpect(status().isOk())
+                .andReturn();
+        return result.getResponse().getContentAsString(StandardCharsets.UTF_8);
     }
 
     private Cache cache() {
