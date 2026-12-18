@@ -779,6 +779,16 @@ studentmanager-master/
 | 数据统计 | 图表基于演示数据由脚本离线生成，未接入实时统计接口 | 增加统计接口与缓存，图表改为实时查询 |
 | 安全与扩展 | 密码明文存储，会话基于内存 HttpSession | 改用 BCrypt 哈希与 Spring Session + Redis 共享会话 |
 
+## 常见问题
+
+| 现象 | 原因 | 处理方式 |
+|---|---|---|
+| 启动报 `Access denied for user 'root'@'localhost'` | 数据库账号密码与本地不一致 | 修改 `application.yml` 中的 `username` / `password` |
+| 启动报 Redis 连接失败 | 本地未启动 Redis 或端口不是 6379 | 启动 `127.0.0.1:6379` 实例，或改用 test profile 的 Caffeine 缓存 |
+| 端口被占用 | 8080 已被其他进程监听 | 启动参数追加 `--server.port=8081` |
+| 中文乱码 | 建库或连接串字符集不一致 | 建库用 `utf8`，执行脚本加 `--default-character-set=utf8` |
+| 页面 404 | 未执行初始化脚本或访问路径错误 | 先执行 `sql.sql`，再访问 `/system/login` |
+
 ## 报告与交付物
 
 - 大作业报告（PDF）：[`大作业报告/2400320321-梁奕琦-JavaEE框架技术大作业报告.pdf`](大作业报告/2400320321-梁奕琦-JavaEE框架技术大作业报告.pdf)
