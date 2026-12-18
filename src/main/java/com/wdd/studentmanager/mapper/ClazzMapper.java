@@ -8,7 +8,7 @@ import java.util.Map;
 
 /**
  * @Classname ClazzMapper
- * @Description None
+ * @Description 班级数据访问接口
  * @Date 2019/6/24 20:09
  * @Created by WDD
  */
