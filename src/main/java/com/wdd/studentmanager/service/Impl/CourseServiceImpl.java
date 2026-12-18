@@ -15,7 +15,7 @@ import java.util.Map;
 
 /**
  * @Classname CourseServiceImpl
- * @Description None
+ * @Description 课程管理业务实现
  * @Date 2019/6/29 20:09
  * @Created by WDD
  */
