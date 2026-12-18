@@ -1,3 +1,4 @@
+# 主配置：数据源、上传大小限制、Redis 缓存与 MyBatis 映射
 spring:
   datasource:
     driver-class-name: com.mysql.cj.jdbc.Driver
@@ -25,6 +26,7 @@ spring:
           max-wait: 1s
 
 
+# MyBatis：实体别名包与 Mapper XML 扫描路径
 mybatis:
   type-aliases-package: com.wdd.studentmanager.domain
   mapper-locations: classpath:mapper/*.xml
